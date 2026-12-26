@@ -1,0 +1,4726 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>ABYSS — The Lost Soul: Definitive Edition</title>
+<style>
+:root{
+  --bg:#06040a;
+  --bg2:#0e0916;
+  --panel:rgba(15,10,24,0.94);
+  --panel2:rgba(26,18,40,0.92);
+  --fg:#e2daee;
+  --muted:#9a8eb3;
+  --accent:#c0392b;
+  --accent2:#8e5bd1;
+  --cyan:#7fd1e8;
+  --gold:#f1c40f;
+  --green:#3ddc97;
+  --border:#4d376c;
+  --ui-scale:1;
+  --touch-alpha:0.78;
+  --touch-size:1;
+  --safe-t:env(safe-area-inset-top,0px);
+  --safe-b:env(safe-area-inset-bottom,0px);
+  --safe-l:env(safe-area-inset-left,0px);
+  --safe-r:env(safe-area-inset-right,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{
+  height:100%;width:100%;margin:0;padding:0;
+  background:var(--bg);color:var(--fg);
+  font-family:ui-monospace,'Cascadia Mono','SFMono-Regular',Menlo,Consolas,monospace;
+  overflow:hidden;overscroll-behavior:none;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+}
+body{
+  display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 50% 40%,#170d26 0%,#07040c 72%,#030205 100%);
+}
+#stage{
+  position:relative;width:100vw;height:100vh;height:100dvh;
+  display:flex;align-items:center;justify-content:center;
+  padding:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+}
+canvas#c{
+  width:min(100%,calc(100dvh * 1.5));
+  height:auto;
+  max-height:100%;
+  aspect-ratio:3/2;
+  image-rendering:pixelated;
+  image-rendering:crisp-edges;
+  display:block;
+  box-shadow:0 0 42px rgba(0,0,0,0.95),0 0 18px rgba(142,91,209,0.16);
+  border:1px solid rgba(110,75,155,0.28);
+  background:#050308;
+}
+@media (max-aspect-ratio:1/1){
+  #stage.touch-on{
+    align-items:flex-start;
+    padding-top:calc(var(--safe-t) + 8px);
+  }
+  #stage.touch-on canvas#c{
+    width:100%;
+    max-height:52dvh;
+  }
+}
+
+/* Toast notifications */
+#toast-box{
+  position:fixed;top:calc(10px + var(--safe-t));left:50%;transform:translateX(-50%);
+  z-index:40;display:flex;flex-direction:column;align-items:center;gap:5px;
+  pointer-events:none;width:min(90vw,400px);
+}
+body.playing #toast-box{top:calc(46px + var(--safe-t))}
+@media (max-aspect-ratio:1/1){
+  body.playing #toast-box{top:calc(54dvh + 44px + var(--safe-t))}
+}
+.toast{
+  background:linear-gradient(180deg,rgba(26,17,41,0.96),rgba(13,8,22,0.96));
+  border:1px solid #7451a1;border-left:3px solid var(--gold);
+  color:var(--fg);padding:6px 11px;border-radius:4px;
+  font-size:calc(11.5px * var(--ui-scale));letter-spacing:0.4px;
+  box-shadow:0 6px 20px rgba(0,0,0,0.75);
+  animation:toastIn .22s ease-out;text-align:center;
+}
+.toast.rare{border-left-color:var(--cyan)}
+.toast.epic{border-left-color:var(--accent2)}
+.toast.legend{border-left-color:var(--gold);box-shadow:0 0 18px rgba(241,196,15,0.3)}
+.toast.synergy{border-left-color:var(--green);border-color:var(--green);background:linear-gradient(180deg,rgba(16,40,34,0.96),rgba(8,20,18,0.96))}
+.toast.lore{border-left-color:#e066ff;font-style:italic}
+@keyframes toastIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+
+/* Touch controls */
+#touch-ui{
+  position:fixed;inset:0;z-index:15;pointer-events:none;display:none;
+}
+#touch-ui.visible{display:block}
+.tzone{
+  position:absolute;bottom:0;top:24%;pointer-events:auto;touch-action:none;
+}
+#tz-left{left:0;width:46%}
+#tz-right{right:0;width:54%}
+.joy{
+  position:fixed;pointer-events:none;
+  width:calc(104px * var(--touch-size));height:calc(104px * var(--touch-size));
+  margin-left:calc(-52px * var(--touch-size));margin-top:calc(-52px * var(--touch-size));
+  border-radius:50%;border:2px solid rgba(182,148,235,0.44);
+  background:radial-gradient(circle,rgba(142,91,209,0.12),rgba(12,7,20,0.38));
+  box-shadow:0 0 16px rgba(0,0,0,0.45);
+  opacity:0.28;transition:opacity .12s;
+  display:flex;align-items:flex-end;justify-content:center;
+}
+.joy.fixed,.joy.active{opacity:var(--touch-alpha)}
+.joy.aim{border-color:rgba(224,78,94,0.52);background:radial-gradient(circle,rgba(192,57,43,0.14),rgba(14,7,18,0.36))}
+.joy-lbl{font-size:9px;letter-spacing:1px;text-transform:uppercase;color:rgba(226,218,238,0.55);margin-bottom:6px;pointer-events:none}
+.joy.active .joy-lbl{opacity:0}
+.joy-knob{
+  position:absolute;left:50%;top:50%;
+  width:calc(40px * var(--touch-size));height:calc(40px * var(--touch-size));
+  margin-left:calc(-20px * var(--touch-size));margin-top:calc(-20px * var(--touch-size));
+  border-radius:50%;background:radial-gradient(circle at 35% 35%,#d8cfe6,#7a5ba3);
+  border:2px solid rgba(255,255,255,0.38);box-shadow:0 2px 8px rgba(0,0,0,0.65);
+}
+.joy.aim .joy-knob{background:radial-gradient(circle at 35% 35%,#ffd2d2,#c0392b)}
+
+#touch-top{
+  position:fixed;top:calc(8px + var(--safe-t));right:calc(10px + var(--safe-r));
+  display:flex;gap:8px;pointer-events:auto;z-index:18;
+}
+#touch-btns{
+  position:fixed;right:calc(10px + var(--safe-r));bottom:calc(14px + var(--safe-b));
+  pointer-events:none;z-index:17;
+  width:calc(74px * var(--touch-size));height:calc(200px * var(--touch-size));
+}
+.tbtn{
+  position:absolute;pointer-events:auto;touch-action:none;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  border-radius:50%;border:2px solid rgba(170,136,220,0.5);
+  background:radial-gradient(circle,rgba(42,26,64,0.88),rgba(15,9,24,0.92));
+  color:var(--fg);font:700 calc(11px * var(--touch-size))/1.1 inherit;
+  opacity:var(--touch-alpha);box-shadow:0 4px 12px rgba(0,0,0,0.6);
+  transition:transform .08s,border-color .15s,box-shadow .15s;
+}
+.tbtn:active,.tbtn.pressed{transform:scale(0.91);border-color:#fff}
+.tbtn.ready{border-color:var(--gold);box-shadow:0 0 14px rgba(241,196,15,0.45)}
+.tbtn.cool{opacity:calc(var(--touch-alpha) * 0.55)}
+.tbtn.mini{
+  position:static;width:auto;height:32px;min-width:38px;padding:0 10px;border-radius:6px;
+  font-size:12px;
+}
+#btn-dash{
+  width:calc(54px * var(--touch-size));height:calc(54px * var(--touch-size));
+  right:0;bottom:calc(68px * var(--touch-size));
+  border-color:rgba(127,209,232,0.65);
+}
+#btn-active{
+  width:calc(56px * var(--touch-size));height:calc(56px * var(--touch-size));
+  right:0;bottom:0;
+  border-color:rgba(163,91,209,0.7);
+}
+#btn-interact{
+  width:calc(50px * var(--touch-size));height:calc(50px * var(--touch-size));
+  right:calc(2px * var(--touch-size));bottom:calc(132px * var(--touch-size));
+  border-color:var(--gold);color:var(--gold);display:none;
+}
+#btn-interact.show{display:flex;animation:pulseBtn 1.1s infinite}
+@keyframes pulseBtn{0%,100%{box-shadow:0 0 6px rgba(241,196,15,0.35)}50%{box-shadow:0 0 16px rgba(241,196,15,0.75)}}
+@media (max-aspect-ratio:1/1){
+  #touch-top{top:calc(54dvh + var(--safe-t));right:calc(12px + var(--safe-r))}
+  #touch-btns{bottom:calc(14px + var(--safe-b));right:calc(10px + var(--safe-r))}
+}
+
+/* Menus & Modal UI */
+#m{
+  position:fixed;inset:0;z-index:25;
+  display:flex;align-items:center;justify-content:center;
+  padding:calc(14px + var(--safe-t)) calc(14px + var(--safe-r)) calc(14px + var(--safe-b)) calc(14px + var(--safe-l));
+  background:radial-gradient(circle at 50% 35%,rgba(28,14,44,0.68),rgba(5,3,10,0.88));
+  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+  opacity:1;transition:opacity .2s ease;
+}
+#m.hidden{display:none;pointer-events:none}
+.menu-shell{
+  width:min(95vw,680px);max-height:90dvh;
+  background:linear-gradient(180deg,rgba(19,12,31,0.95),rgba(10,6,18,0.97));
+  border:1px solid var(--border);border-radius:8px;
+  box-shadow:0 0 40px rgba(0,0,0,0.9),inset 0 0 24px rgba(142,91,209,0.12);
+  display:flex;flex-direction:column;overflow:hidden;
+  animation:panelIn .24s cubic-bezier(.2,.8,.2,1);
+  font-size:calc(13px * var(--ui-scale));
+}
+.menu-shell.title-mode{
+  width:min(94vw,520px);
+  background:linear-gradient(180deg,rgba(16,10,27,0.86),rgba(7,4,13,0.92));
+}
+@keyframes panelIn{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+
+.title-hero{
+  padding:20px 18px 12px;text-align:center;
+  border-bottom:1px solid rgba(110,75,155,0.3);
+  background:radial-gradient(circle at 50% 20%,rgba(192,57,43,0.16),transparent 70%);
+}
+.title-logo{
+  font-size:clamp(38px,7vw,54px);font-weight:900;letter-spacing:10px;
+  color:#d63c2d;margin:0;padding-left:10px;
+  text-shadow:0 0 18px rgba(192,57,43,0.75),0 3px 0 #2b0a10,0 0 36px rgba(142,91,209,0.45);
+  animation:logoPulse 4s ease-in-out infinite;
+}
+@keyframes logoPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.18)}}
+.title-sub{
+  margin:4px 0 0;font-size:12px;letter-spacing:4px;color:#cbbde2;text-transform:uppercase;
+}
+.title-ver{
+  display:inline-block;margin-top:6px;padding:2px 8px;border-radius:10px;
+  border:1px solid rgba(241,196,15,0.4);color:var(--gold);font-size:10px;letter-spacing:1.5px;
+  background:rgba(241,196,15,0.08);
+}
+
+.panel-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:12px 16px;border-bottom:1px solid rgba(110,75,155,0.32);
+  background:rgba(28,18,45,0.6);
+}
+.panel-head h2{margin:0;font-size:17px;letter-spacing:2px;color:#f0e8ff;text-transform:uppercase}
+.panel-body{
+  padding:14px 16px;overflow-y:auto;touch-action:pan-y;
+  display:flex;flex-direction:column;gap:10px;
+}
+.panel-foot{
+  padding:10px 16px;border-top:1px solid rgba(110,75,155,0.28);
+  display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;
+  background:rgba(12,7,20,0.75);
+}
+
+/* Buttons */
+.btn{
+  position:relative;font:inherit;font-weight:600;color:var(--fg);
+  background:linear-gradient(180deg,#2c1d42,#1b112b);
+  border:1px solid #6b4b8a;border-radius:5px;padding:10px 14px;
+  cursor:pointer;transition:transform .1s,border-color .15s,box-shadow .15s,background .15s;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center;
+}
+.btn:hover:not(:disabled){
+  border-color:#a984d4;background:linear-gradient(180deg,#382554,#241738);
+  box-shadow:0 0 14px rgba(142,91,209,0.35);transform:translateY(-1px);
+}
+.btn:active:not(:disabled){transform:translateY(1px) scale(.99)}
+.btn:disabled{opacity:.42;cursor:not-allowed}
+.btn.primary{
+  background:linear-gradient(180deg,#8b2323,#561217);border-color:#d9534f;color:#fff;
+}
+.btn.primary:hover:not(:disabled){
+  border-color:#ff7e79;background:linear-gradient(180deg,#a62b2b,#69171d);
+  box-shadow:0 0 18px rgba(192,57,43,0.5);
+}
+.btn.gold{
+  background:linear-gradient(180deg,#594312,#362608);border-color:var(--gold);color:#ffe999;
+}
+.btn.sm{padding:6px 10px;font-size:12px}
+.btn-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn-stack{display:flex;flex-direction:column;gap:8px}
+@media (max-width:480px){.btn-grid{grid-template-columns:1fr}}
+
+/* Cards & Grids */
+.card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.card{
+  background:rgba(28,19,44,0.72);border:1px solid rgba(110,75,155,0.38);
+  border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:5px;
+  transition:border-color .15s,transform .12s;
+}
+.card.clickable{cursor:pointer}
+.card.clickable:hover{border-color:#b28ce6;transform:translateY(-1px)}
+.card.selected{border-color:var(--gold);box-shadow:0 0 14px rgba(241,196,15,0.25);background:rgba(46,32,68,0.85)}
+.card.locked{opacity:.58}
+.card-title{font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.badge{
+  font-size:10px;padding:2px 6px;border-radius:4px;text-transform:uppercase;letter-spacing:.6px;
+  border:1px solid currentColor;
+}
+.r-common{color:#c9c1d9}.r-rare{color:#7fd1e8}.r-epic{color:#c77dff}.r-legend{color:#f1c40f}.r-secret{color:#ff5e7e}
+
+.stat-row{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:4px 0;border-bottom:1px dashed rgba(110,75,155,0.2)}
+.bar-bg{height:6px;background:#1a1028;border-radius:3px;overflow:hidden;border:1px solid rgba(110,75,155,0.35)}
+.bar-fill{height:100%;background:linear-gradient(90deg,var(--accent2),var(--cyan))}
+
+.tabs{display:flex;gap:6px;flex-wrap:wrap;padding-bottom:6px;border-bottom:1px solid rgba(110,75,155,0.28)}
+.tab{
+  background:rgba(28,19,44,0.65);border:1px solid rgba(110,75,155,0.35);color:var(--muted);
+  border-radius:4px;padding:6px 10px;cursor:pointer;font:inherit;font-size:12px;
+}
+.tab.active{background:#352252;border-color:#b28ce6;color:#fff}
+
+.cfg-row{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:8px 10px;background:rgba(25,17,39,0.65);border:1px solid rgba(110,75,155,0.25);border-radius:5px;
+}
+.cfg-row label{font-size:12px;color:var(--fg)}
+.cfg-row input[type=range]{width:130px;accent-color:var(--accent2)}
+.cfg-row select{
+  background:#1c122d;color:var(--fg);border:1px solid var(--border);
+  border-radius:4px;padding:4px 8px;font:inherit;font-size:12px;
+}
+.muted{color:var(--muted);font-size:12px}
+.soul-dot{display:inline-block;width:12px;height:12px;border-radius:2px;border:1px solid rgba(255,255,255,0.45);vertical-align:middle}
+.lore-quote{
+  padding:12px;border-left:3px solid var(--accent2);background:rgba(30,18,48,0.6);
+  font-style:italic;line-height:1.55;color:#dfd4f0;border-radius:0 5px 5px 0;
+}
+.meta-strip{
+  display:flex;justify-content:center;gap:14px;flex-wrap:wrap;
+  padding:8px 12px;font-size:12px;color:var(--muted);
+  border-top:1px solid rgba(110,75,155,0.24);
+}
+.meta-strip strong{color:var(--gold)}
+
+/* ABYSS VISUAL PASS — atmospheric UI polish */
+:root{
+ --border:rgba(166,119,218,.48);
+ --panel:rgba(13,8,22,.96);
+ --accent:#e34b45;
+}
+::selection{background:rgba(192,57,43,.45);color:#fff}
+button,.btn,.card{ -webkit-font-smoothing:antialiased }
+.btn,.tbtn,.card,.menu-shell,.toast{
+ transition:transform .18s ease,border-color .2s ease,box-shadow .22s ease,filter .2s ease;
+}
+.menu-shell{
+ border-radius:12px;
+ border-color:rgba(173,129,225,.55);
+ box-shadow:0 24px 80px rgba(0,0,0,.82),0 0 0 1px rgba(255,255,255,.025),0 0 55px rgba(126,65,174,.16),inset 0 1px rgba(255,255,255,.07);
+}
+.title-hero{
+ position:relative;overflow:hidden;
+ background:radial-gradient(ellipse at 50% 0%,rgba(184,73,87,.22),transparent 62%),linear-gradient(135deg,rgba(77,39,100,.2),transparent 55%);
+}
+.title-hero:before,.title-hero:after{
+ content:"";position:absolute;left:8%;right:8%;height:1px;
+ background:linear-gradient(90deg,transparent,rgba(192,139,235,.65),transparent);
+}
+.title-hero:before{top:8px}.title-hero:after{bottom:0}
+.title-logo{
+ letter-spacing:clamp(6px,2vw,12px);
+ background:linear-gradient(180deg,#ff8b82 5%,#d63c2d 48%,#781d35 100%);
+ -webkit-background-clip:text;background-clip:text;color:transparent;
+ filter:drop-shadow(0 0 12px rgba(192,57,43,.5));
+}
+.title-sub{color:#d7c8e9;text-shadow:0 0 12px rgba(180,130,230,.35)}
+.panel-head{background:linear-gradient(90deg,rgba(55,32,78,.82),rgba(24,14,37,.72))}
+.panel-head h2{ text-shadow:0 0 14px rgba(183,139,231,.28) }
+.panel-body{scrollbar-width:thin;scrollbar-color:#76539a #130c1d}
+.panel-body::-webkit-scrollbar{width:6px}
+.panel-body::-webkit-scrollbar-thumb{background:#76539a;border-radius:8px}
+.btn{
+ border-radius:7px;
+ box-shadow:0 3px 12px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.07);
+}
+.btn.primary{box-shadow:0 4px 18px rgba(192,57,43,.22),inset 0 1px rgba(255,255,255,.12)}
+.card{
+ border-radius:9px;
+ background:linear-gradient(145deg,rgba(39,26,57,.84),rgba(17,11,28,.9));
+ box-shadow:inset 0 1px rgba(255,255,255,.035),0 5px 18px rgba(0,0,0,.16);
+}
+.card.clickable:hover{box-shadow:0 8px 24px rgba(0,0,0,.35),0 0 18px rgba(169,119,218,.13)}
+.toast{border-radius:8px;backdrop-filter:blur(12px)}
+.tbtn{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+@keyframes abyssBreath{0%,100%{opacity:.28}50%{opacity:.58}}
+@media(prefers-reduced-motion:reduce){
+ *,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}
+}
+
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" width="360" height="240"></canvas>
+</div>
+<div id="toast-box"></div>
+<div id="touch-ui">
+  <div id="tz-left" class="tzone"></div>
+  <div id="tz-right" class="tzone"></div>
+  <div id="joy-move" class="joy"><div class="joy-knob"></div><span class="joy-lbl">Mover</span></div>
+  <div id="joy-aim" class="joy aim"><div class="joy-knob"></div><span class="joy-lbl">Atirar</span></div>
+  <div id="touch-top">
+    <button id="btn-map" class="tbtn mini" type="button">Mapa</button>
+    <button id="btn-pause" class="tbtn mini" type="button">Pausa</button>
+  </div>
+  <div id="touch-btns">
+    <button id="btn-interact" class="tbtn" type="button">Usar</button>
+    <button id="btn-dash" class="tbtn" type="button">Dash</button>
+    <button id="btn-active" class="tbtn" type="button">Ativo</button>
+  </div>
+</div>
+<div id="m"></div>
+
+<script>
+'use strict';
+/* ============================================================================
+   ABYSS — THE LOST SOUL: DEFINITIVE EDITION
+   Single-File HTML5 / CSS3 / Pure JS / Canvas 2D / Web Audio API / LocalStorage
+   ============================================================================ */
+
+const $ = id => document.getElementById(id);
+const C = $('c'), X = C.getContext('2d', { alpha: false });
+X.imageSmoothingEnabled = false;
+const W = 360, H = 240, TS = 16;
+const D = [[0,-1],[0,1],[-1,0],[1,0]]; // 0:N, 1:S, 2:W, 3:E
+
+const rnd = (a,b) => a + Math.random() * (b - a);
+const ri = (a,b) => Math.floor(rnd(a, b + 1));
+const pk = a => a[ri(0, a.length - 1)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const mkCanvas = (w = W, h = H) => {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  return c;
+};
+const esc = s => String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+/* ============================================================================
+   1. PERSISTENCE, VALIDATION & RECOVERY SYSTEM
+   ============================================================================ */
+const SAVE_KEY = 'abyss_definitive_v1';
+const LEGACY_KEY = 'abyss';
+
+const defaultCfg = () => ({
+  musVol: 0.65,
+  sfxVol: 0.80,
+  mute: 0,
+  vib: 1,
+  uiScale: 1,
+  vfx: 2,        // 0:baixo, 1:medio, 2:alto
+  gfx: 2,        // 0:baixo, 1:medio, 2:alto
+  touchMode: 'auto', // 'auto' | 'on' | 'off'
+  joyMode: 'float',  // 'float' | 'fixed'
+  touchSize: 1,
+  touchAlpha: 0.78,
+  mouseAim: 0
+});
+
+const defaultSave = () => ({
+  ver: 2,
+  s: 0,
+  b: 0,
+  endlessUnlocked: 0,
+  endlessBest: 0,
+  selectedSoul: 0,
+  u: [1, 0, 0, 0, 0, 0],
+  a: {},
+  hp: 0,
+  dm: 0,
+  up: { hp: 0, dm: 0, sp: 0, cr: 0, ft: 0, cd: 0 },
+  sn: 1,
+  stats: {
+    runs: 0, wins: 0, deaths: 0, kills: 0, bosses: 0,
+    secrets: 0, items: 0, synergies: 0, soulsEarned: 0,
+    fastestWin: 0, playtime: 0
+  },
+  bossKills: { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+  codexItems: {},
+  lore: {},
+  synergies: {},
+  history: [],
+  cfg: defaultCfg(),
+  activeRun: null
+});
+
+let S = defaultSave();
+let saveRecovered = false;
+
+function num(v, def, min = -1e9, max = 1e9) {
+  return (typeof v === 'number' && Number.isFinite(v)) ? clamp(v, min, max) : def;
+}
+
+function sanitizeRunSnapshot(r) {
+  if (!r || typeof r !== 'object') return null;
+  if (!r.P || typeof r.P !== 'object' || !r.M || typeof r.M !== 'object') return null;
+  if (typeof r.curKey !== 'string' || !r.M[r.curKey]) return null;
+  if (!Array.isArray(r.P.inv)) return null;
+  const F = Math.floor(num(r.F, 1, 1, 999));
+  const soulId = Math.floor(num(r.soulId, 0, 0, 5));
+  return {
+    v: 2,
+    F,
+    endless: r.endless ? 1 : 0,
+    soulId,
+    kills: Math.floor(num(r.kills, 0, 0, 999999)),
+    runTime: num(r.runTime, 0, 0, 999999),
+    secretsFound: Math.floor(num(r.secretsFound, 0, 0, 999)),
+    curKey: r.curKey,
+    P: {
+      x: num(r.P.x, 120, 16, 480),
+      y: num(r.P.y, 88, 16, 360),
+      hp: num(r.P.hp, 6, 0.5, 40),
+      mh: num(r.P.mh, 6, 1, 40),
+      ar: Math.floor(num(r.P.ar, 0, 0, 10)),
+      dm: num(r.P.dm, 3, 0.5, 200),
+      ra: num(r.P.ra, 0.38, 0.08, 2),
+      sp: num(r.P.sp, 62, 20, 180),
+      lf: num(r.P.lf, 0.8, 0.2, 5),
+      ss: num(r.P.ss, 150, 50, 400),
+      pc: Math.floor(num(r.P.pc, 0, 0, 99)),
+      hm: num(r.P.hm, 0, 0, 10),
+      mu: Math.floor(num(r.P.mu, 0, 0, 8)),
+      vm: num(r.P.vm, 0, 0, 1),
+      cr: num(r.P.cr, 0.05, 0, 0.9),
+      bn: Math.floor(num(r.P.bn, 0, 0, 20)),
+      bu: r.P.bu ? 1 : 0,
+      ch2: r.P.ch2 ? 1 : 0,
+      po: r.P.po ? 1 : 0,
+      mk: r.P.mk ? 1 : 0,
+      fl: r.P.fl ? 1 : 0,
+      aoe: num(r.P.aoe, 0, 0, 50),
+      sm: num(r.P.sm, 1, 1, 10),
+      mag: num(r.P.mag, 0, 0, 120),
+      ac: Math.floor(num(r.P.ac, -1, -1, 20)),
+      ch: num(r.P.ch, 0, 0, 20),
+      co: Math.floor(num(r.P.co, 0, 0, 99999)),
+      so: Math.floor(num(r.P.so, 0, 0, 999999)),
+      inv: r.P.inv.filter(i => Number.isInteger(i) && i >= 0 && i < 60),
+      syns: Array.isArray(r.P.syns) ? r.P.syns.filter(Number.isInteger) : [],
+      shots: Math.floor(num(r.P.shots, 0, 0, 999999))
+    },
+    M: r.M
+  };
+}
+
+function sanitizeSave(raw) {
+  const base = defaultSave();
+  if (!raw || typeof raw !== 'object') return base;
+  base.s = Math.floor(num(raw.s, 0, 0, 9999999));
+  base.b = Math.floor(num(raw.b, 0, 0, 999));
+  base.endlessUnlocked = raw.endlessUnlocked ? 1 : (base.b >= 3 ? 1 : 0);
+  base.endlessBest = Math.floor(num(raw.endlessBest, 0, 0, 999));
+  base.selectedSoul = Math.floor(num(raw.selectedSoul, 0, 0, 5));
+
+  if (Array.isArray(raw.u)) {
+    for (let i = 0; i < 6; i++) base.u[i] = raw.u[i] ? 1 : (i === 0 ? 1 : 0);
+  }
+  base.u[0] = 1;
+
+  if (raw.a && typeof raw.a === 'object') {
+    for (const k in raw.a) if (raw.a[k]) base.a[k] = 1;
+  }
+
+  // Legacy + expanded upgrades
+  const up = raw.up && typeof raw.up === 'object' ? raw.up : {};
+  base.up.hp = Math.floor(num(up.hp ?? raw.hp, 0, 0, 4));
+  base.up.dm = Math.floor(num(up.dm ?? raw.dm, 0, 0, 5));
+  base.up.sp = Math.floor(num(up.sp, 0, 0, 4));
+  base.up.cr = Math.floor(num(up.cr, 0, 0, 4));
+  base.up.ft = Math.floor(num(up.ft, 0, 0, 4));
+  base.up.cd = Math.floor(num(up.cd, 0, 0, 3));
+  base.hp = base.up.hp;
+  base.dm = base.up.dm;
+
+  if (typeof raw.sn === 'number') base.sn = raw.sn ? 1 : 0;
+
+  if (raw.stats && typeof raw.stats === 'object') {
+    for (const k in base.stats) base.stats[k] = Math.floor(num(raw.stats[k], 0, 0, 99999999));
+  }
+  if (raw.bossKills && typeof raw.bossKills === 'object') {
+    for (let i = 0; i < 6; i++) base.bossKills[i] = Math.floor(num(raw.bossKills[i], 0, 0, 999999));
+  }
+  if (raw.codexItems && typeof raw.codexItems === 'object') {
+    for (const k in raw.codexItems) if (raw.codexItems[k]) base.codexItems[k] = 1;
+  }
+  if (raw.lore && typeof raw.lore === 'object') {
+    for (const k in raw.lore) if (raw.lore[k]) base.lore[k] = 1;
+  }
+  if (raw.synergies && typeof raw.synergies === 'object') {
+    for (const k in raw.synergies) if (raw.synergies[k]) base.synergies[k] = 1;
+  }
+  if (Array.isArray(raw.history)) {
+    base.history = raw.history.slice(0, 15).filter(h => h && typeof h === 'object').map(h => ({
+      date: String(h.date || '').slice(0, 24),
+      soul: Math.floor(num(h.soul, 0, 0, 5)),
+      win: h.win ? 1 : 0,
+      floor: Math.floor(num(h.floor, 1, 1, 999)),
+      kills: Math.floor(num(h.kills, 0, 0, 999999)),
+      items: Math.floor(num(h.items, 0, 0, 999)),
+      cause: String(h.cause || '').slice(0, 48),
+      endless: h.endless ? 1 : 0,
+      time: Math.floor(num(h.time, 0, 0, 999999))
+    }));
+  }
+  if (raw.cfg && typeof raw.cfg === 'object') {
+    const c = raw.cfg;
+    base.cfg.musVol = num(c.musVol, 0.65, 0, 1);
+    base.cfg.sfxVol = num(c.sfxVol, 0.80, 0, 1);
+    base.cfg.mute = c.mute ? 1 : (base.sn === 0 ? 1 : 0);
+    base.cfg.vib = c.vib === 0 ? 0 : 1;
+    base.cfg.uiScale = num(c.uiScale, 1, 0.85, 1.25);
+    base.cfg.vfx = Math.floor(num(c.vfx, 2, 0, 2));
+    base.cfg.gfx = Math.floor(num(c.gfx, 2, 0, 2));
+    base.cfg.touchMode = ['auto', 'on', 'off'].includes(c.touchMode) ? c.touchMode : 'auto';
+    base.cfg.joyMode = ['float', 'fixed'].includes(c.joyMode) ? c.joyMode : 'float';
+    base.cfg.touchSize = num(c.touchSize, 1, 0.75, 1.35);
+    base.cfg.touchAlpha = num(c.touchAlpha, 0.78, 0.35, 1);
+    base.cfg.mouseAim = c.mouseAim ? 1 : 0;
+  } else if (!base.sn) {
+    base.cfg.mute = 1;
+  }
+  base.activeRun = sanitizeRunSnapshot(raw.activeRun);
+  if (!base.u[base.selectedSoul]) base.selectedSoul = 0;
+  return base;
+}
+
+function loadSave() {
+  try {
+    const str = localStorage.getItem(SAVE_KEY);
+    if (str) {
+      const parsed = JSON.parse(str);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        saveRecovered = true;
+        S = defaultSave();
+      } else {
+        S = sanitizeSave(parsed);
+      }
+      return;
+    }
+    const leg = localStorage.getItem(LEGACY_KEY);
+    if (leg) {
+      const parsed = JSON.parse(leg);
+      if (parsed && typeof parsed === 'object') {
+        S = sanitizeSave(parsed);
+        saveState();
+      }
+    }
+  } catch (e) {
+    saveRecovered = true;
+    try {
+      const bad = localStorage.getItem(SAVE_KEY);
+      if (bad) localStorage.setItem(SAVE_KEY + '_corrupt_bak', bad.slice(0, 4096));
+    } catch (_) {}
+    S = defaultSave();
+    saveState();
+  }
+}
+
+function saveState() {
+  S.hp = S.up.hp;
+  S.dm = S.up.dm;
+  S.sn = S.cfg.mute ? 0 : 1;
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(S));
+    localStorage.setItem(LEGACY_KEY, JSON.stringify({
+      s: S.s, b: S.b, u: S.u.slice(0, 3), a: S.a, hp: S.up.hp, dm: S.up.dm, sn: S.sn
+    }));
+  } catch (e) {}
+}
+
+function applyCssConfig() {
+  const r = document.documentElement.style;
+  r.setProperty('--ui-scale', S.cfg.uiScale);
+  r.setProperty('--touch-size', S.cfg.touchSize);
+  r.setProperty('--touch-alpha', S.cfg.touchAlpha);
+}
+
+/* ============================================================================
+   2. WEB AUDIO SYNTHESIZER ENGINE
+   ============================================================================ */
+const AudioEngine = (() => {
+  let AC = null, musG = null, sfxG = null, noiseBuf = null;
+  let mood = 'menu', step = 0, nextNoteTime = 0, unlocked = false;
+
+  function ensure() {
+    if (!AC) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return false;
+      AC = new Ctx();
+      musG = AC.createGain();
+      sfxG = AC.createGain();
+      musG.connect(AC.destination);
+      sfxG.connect(AC.destination);
+      const len = AC.sampleRate * 1.2;
+      noiseBuf = AC.createBuffer(1, len, AC.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      syncVolumes();
+    }
+    if (AC.state === 'suspended') {
+      AC.resume().then(() => { unlocked = true; }).catch(() => {});
+    } else {
+      unlocked = true;
+    }
+    return true;
+  }
+
+  function syncVolumes() {
+    if (!AC || !musG || !sfxG) return;
+    const m = S.cfg.mute ? 0 : S.cfg.musVol;
+    const s = S.cfg.mute ? 0 : S.cfg.sfxVol;
+    musG.gain.setTargetAtTime(m * 0.28, AC.currentTime, 0.04);
+    sfxG.gain.setTargetAtTime(s * 0.45, AC.currentTime, 0.02);
+  }
+
+  function tone(freq, dur, type = 'triangle', vol = 0.2, slide = 0, bus = 'sfx', delay = 0) {
+    if (!AC || S.cfg.mute || AC.state !== 'running') return;
+    const gBus = bus === 'mus' ? musG : sfxG;
+    if ((bus === 'mus' ? S.cfg.musVol : S.cfg.sfxVol) <= 0.01) return;
+    try {
+      const t0 = AC.currentTime + delay;
+      const o = AC.createOscillator(), g = AC.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(Math.max(24, freq), t0);
+      if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(24, freq + slide), t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(vol, t0 + Math.min(0.012, dur * 0.2));
+      g.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+      o.connect(g); g.connect(gBus);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    } catch (_) {}
+  }
+
+  function noise(dur, filterFreq, vol = 0.2, type = 'bandpass', delay = 0) {
+    if (!AC || !noiseBuf || S.cfg.mute || AC.state !== 'running' || S.cfg.sfxVol <= 0.01) return;
+    try {
+      const t0 = AC.currentTime + delay;
+      const src = AC.createBufferSource();
+      src.buffer = noiseBuf;
+      const f = AC.createBiquadFilter();
+      f.type = type;
+      f.frequency.setValueAtTime(filterFreq, t0);
+      const g = AC.createGain();
+      g.gain.setValueAtTime(vol, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      src.connect(f); f.connect(g); g.connect(sfxG);
+      src.start(t0); src.stop(t0 + dur + 0.02);
+    } catch (_) {}
+  }
+
+  function sfx(name) {
+    if (!AC || S.cfg.mute) return;
+    switch (name) {
+      case 'shoot': tone(320 + ri(0, 50), 0.07, 'square', 0.14, -150); break;
+      case 'crit': tone(560, 0.09, 'triangle', 0.24, 240); tone(840, 0.12, 'sine', 0.16, 120, 'sfx', 0.02); break;
+      case 'hit': tone(190, 0.055, 'square', 0.15, -70); break;
+      case 'shield': tone(920, 0.08, 'triangle', 0.2, -320); noise(0.05, 2200, 0.12, 'highpass'); break;
+      case 'hurt': tone(145, 0.24, 'sawtooth', 0.34, -95); noise(0.18, 520, 0.24, 'lowpass'); break;
+      case 'dash': noise(0.14, 1100, 0.18, 'bandpass'); tone(230, 0.14, 'sawtooth', 0.14, 140); break;
+      case 'kill': tone(115, 0.19, 'sawtooth', 0.22, -75); noise(0.12, 700, 0.15, 'lowpass'); break;
+      case 'coin': tone(820, 0.06, 'square', 0.14, 280); break;
+      case 'heal': tone(440, 0.14, 'triangle', 0.2, 180); tone(660, 0.18, 'sine', 0.16, 120, 'sfx', 0.06); break;
+      case 'item':
+        tone(523, 0.12, 'triangle', 0.22, 40);
+        tone(659, 0.14, 'triangle', 0.22, 40, 'sfx', 0.07);
+        tone(784, 0.22, 'sine', 0.24, 80, 'sfx', 0.14);
+        break;
+      case 'rareItem':
+        [523, 659, 784, 1046].forEach((n, i) => tone(n, 0.22, 'triangle', 0.22, 20, 'sfx', i * 0.065));
+        break;
+      case 'synergy':
+        [440, 554, 659, 880, 1108].forEach((n, i) => tone(n, 0.28, 'sine', 0.24, 0, 'sfx', i * 0.06));
+        break;
+      case 'secret':
+        tone(95, 0.35, 'sawtooth', 0.28, -45); noise(0.3, 420, 0.24, 'lowpass');
+        tone(587, 0.32, 'sine', 0.18, 120, 'sfx', 0.15);
+        break;
+      case 'clear':
+        tone(440, 0.15, 'triangle', 0.18, 80);
+        tone(554, 0.24, 'triangle', 0.18, 120, 'sfx', 0.08);
+        break;
+      case 'active':
+        tone(210, 0.32, 'sawtooth', 0.24, 340);
+        noise(0.22, 1600, 0.18, 'bandpass');
+        break;
+      case 'bossRoar':
+        tone(72, 0.55, 'sawtooth', 0.35, -32);
+        noise(0.45, 320, 0.28, 'lowpass');
+        break;
+      case 'lore':
+        [330, 440, 494, 659].forEach((n, i) => tone(n, 0.45, 'sine', 0.15, 0, 'sfx', i * 0.09));
+        break;
+      case 'burn': noise(0.08, 1800, 0.08, 'highpass'); break;
+      case 'explosion': tone(82, 0.28, 'sawtooth', 0.3, -45); noise(0.28, 360, 0.28, 'lowpass'); break;
+      case 'click': tone(520, 0.04, 'triangle', 0.12, -80); break;
+    }
+  }
+
+  function playStinger(type) {
+    if (!AC || S.cfg.mute) return;
+    if (type === 'die') {
+      [293, 261, 220, 164].forEach((n, i) => tone(n, 0.38, 'triangle', 0.24, -15, 'sfx', i * 0.16));
+    } else if (type === 'win') {
+      [392, 494, 587, 784, 987].forEach((n, i) => tone(n, 0.35, 'triangle', 0.24, 0, 'sfx', i * 0.11));
+    } else if (type === 'phase') {
+      tone(110, 0.45, 'sawtooth', 0.32, 90);
+      noise(0.35, 650, 0.22, 'bandpass');
+    }
+  }
+
+  // Procedural dynamic soundtrack patterns (frequencies in Hz)
+  const TRACKS = {
+    menu:    { tempo: 0.34, bass: [110,0,0,0, 98,0,0,0, 87.3,0,0,0, 98,0,82.4,0], lead: [330,0,392,0, 349,0,0,0, 293,0,330,0, 261,0,0,0], wave: 'sine' },
+    explore: { tempo: 0.26, bass: [110,0,0,0, 98,0,0,0, 110,0,0,0, 82.4,0,0,0], lead: [0,0,440,0, 0,0,392,0, 0,330,0,0, 293,0,0,0], wave: 'triangle' },
+    combat:  { tempo: 0.145, bass: [110,0,130.8,0, 98,0,116.5,130.8, 110,0,130.8,0, 146.8,0,130.8,98], lead: [220,0,261,0, 196,0,233,0, 220,0,293,0, 261,0,196,0], wave: 'triangle' },
+    boss:    { tempo: 0.125, bass: [82.4,82.4,0,164.8, 82.4,82.4,0,146.8, 73.4,73.4,0,146.8, 98,87.3,82.4,73.4], lead: [164.8,0,196,220, 164.8,0,246.9,0, 146.8,0,196,0, 220,196,164.8,146.8], wave: 'sawtooth' }
+  };
+
+  function setMood(m) {
+    if (mood !== m) {
+      mood = m;
+      step = 0;
+    }
+  }
+
+  function updateMusic() {
+    if (!AC || S.cfg.mute || AC.state !== 'running' || S.cfg.musVol <= 0.01) return;
+    if (mood === 'silent') return;
+    const tr = TRACKS[mood] || TRACKS.explore;
+    const now = AC.currentTime;
+    if (nextNoteTime < now) nextNoteTime = now;
+    while (nextNoteTime < now + 0.12) {
+      const idx = step % 16;
+      const b = tr.bass[idx];
+      const l = tr.lead[idx];
+      const d = nextNoteTime - now;
+      if (b) tone(b, tr.tempo * 1.4, mood === 'boss' ? 'sawtooth' : 'triangle', mood === 'boss' ? 0.16 : 0.14, 0, 'mus', d);
+      if (l) tone(l, tr.tempo * 1.7, tr.wave, mood === 'menu' ? 0.08 : 0.10, 0, 'mus', d);
+      nextNoteTime += tr.tempo;
+      step++;
+    }
+  }
+
+  return { ensure, syncVolumes, sfx, tone, noise, playStinger, setMood, updateMusic, isReady: () => unlocked };
+})();
+
+/* ============================================================================
+   3. PIXEL ART SPRITE & BITMAP FONT RENDERER
+   ============================================================================ */
+const ART = (() => {
+  // Crisp 3x5 / 4x5 bitmap font glyphs (3 cols x 5 rows -> 15 bits, or 4 cols for wide chars)
+  const F3 = {
+    'A':'010101111101101','B':'110101110101110','C':'011100100100011','D':'110101101101110',
+    'E':'111100110100111','F':'111100110100100','G':'011100101101011','H':'101101111101101',
+    'I':'111010010010111','J':'001001001101010','K':'101101110101101','L':'100100100100111',
+    'M':'101111101101101','N':'111101101101101','O':'010101101101010','P':'110101110100100',
+    'Q':'010101101110011','R':'110101110101101','S':'011100010001110','T':'111010010010010',
+    'U':'101101101101010','V':'101101101010010','W':'101101101111101','X':'101101010101101',
+    'Y':'101101010010010','Z':'111001010100111',
+    '0':'111101101101111','1':'010110010010111','2':'110001010100111','3':'110001010001110',
+    '4':'101101111001001','5':'111100110001110','6':'011100111101111','7':'111001010010010',
+    '8':'111101111101111','9':'111101111001110',
+    '.':'000000000000010',',':'000000000010100',':':'000010000010000','!':'010010010000010',
+    '?':'110001010000010','+':'000010111010000','-':'000000111000000','/':'001001010100100',
+    '$':'011110010011110','(':'001010010010001',')':'100010010010100','%':'101001010100101',
+    '·':'000000010000000','*':'101010111010101','[':'110100100100110',']':'011001001001011',
+    ' ':'000000000000000'
+  };
+  const ACC = {
+    'Á':'A','À':'A','Â':'A','Ã':'A','É':'E','Ê':'E','Í':'I',
+    'Ó':'O','Ô':'O','Õ':'O','Ú':'U','Ç':'C'
+  };
+
+  function pxText(ctx, text, x, y, color = '#fff', align = 'left', scale = 1, shadow = true) {
+    const s = String(text).toUpperCase();
+    const cw = 4 * scale;
+    const totalW = s.length * cw - scale;
+    let sx = align === 'center' ? Math.round(x - totalW / 2) : align === 'right' ? Math.round(x - totalW) : Math.round(x);
+    let sy = Math.round(y);
+    if (shadow) {
+      ctx.fillStyle = '#090510';
+      drawGlyphs(ctx, s, sx + scale, sy + scale, scale);
+    }
+    ctx.fillStyle = color;
+    drawGlyphs(ctx, s, sx, sy, scale);
+  }
+
+  function drawGlyphs(ctx, s, sx, sy, scale) {
+    for (let i = 0; i < s.length; i++) {
+      const ch = ACC[s[i]] || s[i];
+      const g = F3[ch] || F3[' '];
+      const cx = sx + i * 4 * scale;
+      for (let r = 0; r < 5; r++) {
+        for (let c = 0; c < 3; c++) {
+          if (g[r * 3 + c] === '1') ctx.fillRect(cx + c * scale, sy + r * scale, scale, scale);
+        }
+      }
+      if (ACC[s[i]]) {
+        // tiny accent dot above
+        ctx.fillRect(cx + scale, sy - scale * 1.4 | 0, scale, scale);
+      }
+    }
+  }
+
+  // Pixel templates: 12x12 characters & enemies, 20x20 bosses
+  // Legend: .=trans, k=#100818 outline, a=main, b=shade, h=highlight, e=eye/glow, g=gold, r=red, w=white
+  const TEMPLATES = {
+    // Players / Souls (12x12)
+    soul_alma: [
+      '....kkkk....',
+      '...khhhhk...',
+      '..khaaaahk..',
+      '..kaaaaabk..',
+      '.kakeaekabk.',
+      '.kaaaaaaabk.',
+      '.kaaaaaaabk.',
+      '..kaaaabbbk.',
+      '..kabbabbbk.',
+      '..kab.bb.bk.',
+      '...k..k..k..',
+      '............'
+    ],
+    soul_sombra: [
+      '...kkkkkk...',
+      '..khhhhhhk..',
+      '.khaaabaaak.',
+      '.kaakkkkaak.',
+      '.kakeeeekak.',
+      '.kaaaaaabak.',
+      '..kaaaabak..',
+      '.kbaaaabbbk.',
+      'k.kabbabk.k.',
+      '...k.kbk....',
+      '.....k......',
+      '............'
+    ],
+    soul_brasa: [
+      '...k.kk.k...',
+      '..kggkkggk..',
+      '..khaaaahk..',
+      '.khaaaaabhk.',
+      '.kakeaekabk.',
+      '.kaabbbbaak.',
+      '.kgaaaaaggk.',
+      '.kbaaabbbak.',
+      '..kbbkkbbk..',
+      '..kbb..bbk..',
+      '...kk..kk...',
+      '............'
+    ],
+    soul_penitente: [
+      '....krrk....',
+      '...krrrrk...',
+      '..khaaaahk..',
+      '.kkaaabaaak.',
+      '.kakekkekak.',
+      '.kbaaaaabak.',
+      '..krraaark..',
+      '.kbaaaabbbk.',
+      '..kba..abk..',
+      '..kba..abk..',
+      '...kk..kk...',
+      '............'
+    ],
+    soul_oraculo: [
+      '....kkkk....',
+      '...kggggk...',
+      '..kghaaagk..',
+      '.khaaaaaahk.',
+      '.kaakeekaak.',
+      '.kaaaeeaaak.',
+      '..kaaaabak..',
+      '.kbaaggabak.',
+      '..kbaaaabk..',
+      '...kbaabk...',
+      '....kkkk....',
+      '............'
+    ],
+    soul_eco: [
+      '..kk....kk..',
+      '.khaakkahhk.',
+      '.kaaaaaaabk.',
+      '.kakeaekabk.',
+      '.kaaaaaaabk.',
+      '..kaabbbak..',
+      '.kbaaeeabak.',
+      '..kbaaaabk..',
+      '.kba.bb.abk.',
+      '..k..kk..k..',
+      '............',
+      '............'
+    ],
+
+    // Enemies (12x12)
+    bat: [
+      '............',
+      '.kk......kk.',
+      'kaakkkkkkaak',
+      'kbaaaaaaabak',
+      'kbaakeekaabk',
+      '.kbaaaaabak.',
+      '..kbbbbbkk..',
+      '..kbaaaabk..',
+      '...kb..bk...',
+      '....k..k....',
+      '............',
+      '............'
+    ],
+    cultist: [
+      '....kkkk....',
+      '...khhhhk...',
+      '..khaaaahk..',
+      '..kakeekak..',
+      '..kaaaaabk..',
+      '.kbaaaaabak.',
+      '.kbaaggabak.',
+      '.kbaaaaaabk.',
+      '.kbbbbbabbk.',
+      '..kbb..bbk..',
+      '...kk..kk...',
+      '............'
+    ],
+    brute: [
+      '.kk......kk.',
+      'khhk....khhk',
+      'kaakkkkkkaak',
+      '.kaaaaaaabk.',
+      '.kakekkekak.',
+      '.kaaaaaaabk.',
+      'kbaaawwaaabk',
+      'kbaaaaaaabak',
+      'kbbbbkkbbbbk',
+      '.kbbk..kbbk.',
+      '.kkk....kkk.',
+      '............'
+    ],
+    phantom: [
+      '....kkkk....',
+      '...khhhhk...',
+      '..khaaaahk..',
+      '.khaaaaabhk.',
+      '.kakekkekak.',
+      '.kaaaaaaabk.',
+      '.kaaaabbbak.',
+      '..kaaaabbbk.',
+      '..kba.bb.bk.',
+      '...k..k..k..',
+      '............',
+      '............'
+    ],
+    eye: [
+      '...kkkkkk...',
+      '..khhhhhhk..',
+      '.khawwwwahk.',
+      '.khwekkewhk.',
+      'kaawkkkkwaak',
+      'kaawkkkkwaak',
+      '.kbwweewbbk.',
+      '.kbawwwwabk.',
+      '..kbbbbbbk..',
+      '...kkkkkk...',
+      '............',
+      '............'
+    ],
+    slime: [
+      '............',
+      '............',
+      '...kkkkkk...',
+      '..khhhhhhk..',
+      '.khaaaaaahk.',
+      '.kaakeekaak.',
+      'kaaaaaaaabak',
+      'kaaaaaaabbbk',
+      'kbaaaabbbbbk',
+      'kbbbbbbbbbbk',
+      '.kkkkkkkkkk.',
+      '............'
+    ],
+    weaver: [
+      '....kkkk....',
+      '..kkhhhhkk..',
+      '.kggaaaaggk.',
+      '.kaakeekaak.',
+      '..kaaaaabk..',
+      '.kbaaggabak.',
+      'kbaa.aa.aabk',
+      '.kba....abk.',
+      '..kb....bk..',
+      '...k....k...',
+      '............',
+      '............'
+    ],
+    shielder: [
+      '...kkkkkk...',
+      '..kssssssk..',
+      '.ksaaaaaaak.',
+      '.ksakeekabk.',
+      '.ksaaaaaaak.',
+      'kkssaaaaabak',
+      'ksssaaabbbak',
+      'ksssaaabbbak',
+      'kkssbbbbbbk.',
+      '..ksbb..bbk.',
+      '...kkk..kkk.',
+      '............'
+    ],
+    summoner: [
+      '..k.kkkk.k..',
+      '.kgkhhhhkgk.',
+      '..khaaaahk..',
+      '..kakeekak..',
+      '.kbaaaaabak.',
+      '.kbggggggbk.',
+      '..kaaaaabk..',
+      '.kbaaaabbbk.',
+      '.kbb.kk.bbk.',
+      '..k......k..',
+      '............',
+      '............'
+    ],
+    bomber: [
+      '.....kk.....',
+      '....kggk....',
+      '..kkrrrrkk..',
+      '.khaaaaaahk.',
+      '.kakekkekak.',
+      'kaaawwwwaaak',
+      'kaaawrrwaaak',
+      'kbaawwwwaabk',
+      '.kbaaaaaabk.',
+      '..kbbbbbbk..',
+      '...kkkkkk...',
+      '............'
+    ],
+    sniper: [
+      '....kkkk....',
+      '...khhhhk...',
+      '..kakeekak..',
+      '..kakeekak..',
+      '.kbaaaaaabk.',
+      'kssaaaaaabak',
+      'krrsaaaabbbk',
+      '.kbaaaabbbk.',
+      '..kbb..bbk..',
+      '..kbb..bbk..',
+      '...kk..kk...',
+      '............'
+    ],
+
+    // Bosses (20x20 crisp pixel sprites)
+    boss_warden: [
+      '.kk..............kk.',
+      'khhk............khhk',
+      'kaak............kaak',
+      '.kaak..kkkkkk..kaak.',
+      '..kaakhaaaaaahkaak..',
+      '..kbaaaaaaaaaaaabk..',
+      '..kaakeekkkkbeekak..',
+      '..kaakerkaaaareksk..',
+      '.kbaaaaaaaaaaaaabsk.',
+      'kssbaaaawwwwaaaabssk',
+      'kggbaaaakrrkaaaabggk',
+      'kssbaaaakrrkaaaabssk',
+      '.kssbaaaaaaaaaabssk.',
+      '..kssbbbbbbbbbbssk..',
+      '..k.kbbbaaaabbbk.k..',
+      '....kbbbk..kbbbk....',
+      '....kbbbk..kbbbk....',
+      '....ksssk..ksssk....',
+      '....kkkk....kkkk....',
+      '....................'
+    ],
+    boss_eye: [
+      '......kkkkkkkk......',
+      '....kkhhhhhhhhkk....',
+      '..kkhaaaaaaaaaahkk..',
+      '.khaaaawwwwwwaaaahk.',
+      '.kaaawwwwwwwwwwaaak.',
+      'kaaawwwkkkkkkwwwaaak',
+      'kaawwkkggggggkkwwaak',
+      'kaawwkggkkkkggkwwaak',
+      'kaawwkgkeeeeekgkwwak',
+      'kaawwkgkeeeeekgkwwak',
+      'kaawwkggkkkkggkwwaak',
+      'kaawwkkggggggkkwwaak',
+      'kbaawwwkkkkkkwwwaabk',
+      '.kbaawwwwwwwwwwaabk.',
+      '.kbaaaawwwwwwaaaabk.',
+      '..kkbaaaaaaaaaabkk..',
+      '....kkbbbbbbbbkk....',
+      '..k...kkkkkkkk...k..',
+      '.kgk....kggk....kgk.',
+      '..k......kk......k..'
+    ],
+    boss_abyss: [
+      '......kkkkkkkk......',
+      '....kkhhhhhhhhkk....',
+      '...khhhaaaaaahhhk...',
+      '..khaaaakkkkaaaahk..',
+      '..kaaaakeeeekaaaak..',
+      '.kbaaaakeeeekaaaabk.',
+      '.kbaaaakkkkkkaaaabk.',
+      'kbaaaabbbbbbbbaaaabk',
+      'kbaaabggggggggbaaabk',
+      'kbaabggaaaaaaaggbabk',
+      'kbabgaaawwwwaaaagbbk',
+      'kbbagaaweeeeewaaagbk',
+      '.kbbgaaawwwwaaaagbk.',
+      '.kbbbggaaaaaaaggbbk.',
+      '..kbbbbggggggbbbbk..',
+      '.kbb.kbbbbbbbbk.bbk.',
+      'kbb...kbb..bbk...bbk',
+      '.k....kb....bk....k.',
+      '......k......k......',
+      '....................'
+    ],
+
+    // Props (12x12)
+    prop_monolith: [
+      '....kkkk....',
+      '...kssssk...',
+      '..kshhhhsk..',
+      '..ksaaaaask.',
+      '..ksakkkask.',
+      '..ksaeeeaak.',
+      '..ksakkkask.',
+      '..ksaeeeaak.',
+      '..ksssssssk.',
+      '.kssbbbbsssk',
+      '.kkkkkkkkkkk',
+      '............'
+    ],
+    prop_altar: [
+      '............',
+      '..kkkkkkkk..',
+      '.kssssssssk.',
+      '.kshhhhhhsk.',
+      '..kssaaassk.',
+      '...ksaaask..',
+      '...ksbbbsk..',
+      '..kssbbbssk.',
+      '.kssbbbbbssk',
+      '.kkkkkkkkkkk',
+      '............',
+      '............'
+    ],
+    prop_chest: [
+      '............',
+      '..kkkkkkkk..',
+      '.kggggggggk.',
+      '.kaaaaaaaak.',
+      'kggkkkkkkggk',
+      'kggkggggkggk',
+      'kbbkggggkbbk',
+      'kbbbbbbbbbbk',
+      'kbbbbbbbbbbk',
+      '.kkkkkkkkkk.',
+      '............',
+      '............'
+    ],
+    prop_urn: [
+      '............',
+      '....kkkk....',
+      '...kssssk...',
+      '....kssk....',
+      '..kksssskk..',
+      '.ksshhhsssk.',
+      '.kssaaasssk.',
+      '.ksbbbbbbbk.',
+      '..kbbbbbbk..',
+      '...kkkkkk...',
+      '............',
+      '............'
+    ]
+  };
+
+  function shadeColor(hex, amt) {
+    const n = parseInt(hex.slice(1), 16);
+    const r = clamp(((n >> 16) & 255) + amt, 0, 255);
+    const g = clamp(((n >> 8) & 255) + amt, 0, 255);
+    const b = clamp((n & 255) + amt, 0, 255);
+    return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
+  }
+
+  const CACHE = {};
+  function getSprite(id, col = '#d8cfe6', flash = false, eyeCol = '#f1c40f') {
+    const key = id + '|' + col + '|' + (flash ? 1 : 0) + '|' + eyeCol;
+    if (CACHE[key]) return CACHE[key];
+    const tpl = TEMPLATES[id] || TEMPLATES.bat;
+    const h = tpl.length, w = tpl[0].length;
+    const cv = mkCanvas(w, h), ctx = cv.getContext('2d');
+    const dark = shadeColor(col, -52);
+    const light = shadeColor(col, 48);
+    const map = {
+      k: '#0e0716',
+      a: col,
+      b: dark,
+      h: light,
+      e: eyeCol,
+      g: '#f1c40f',
+      r: '#e0334c',
+      w: '#ffffff',
+      s: '#8a7fa8'
+    };
+    for (let y = 0; y < h; y++) {
+      const row = tpl[y];
+      for (let x = 0; x < w; x++) {
+        const ch = row[x];
+        if (ch === '.') continue;
+        ctx.fillStyle = flash ? '#ffffff' : (map[ch] || col);
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+    CACHE[key] = cv;
+    return cv;
+  }
+
+  function drawSprite(ctx, id, col, x, y, size, flipX = false, flash = false, eyeCol = '#f1c40f', squashX = 1, squashY = 1) {
+    const sp = getSprite(id, col, flash, eyeCol);
+    const dw = size * squashX, dh = size * squashY;
+    if (flipX || squashX !== 1 || squashY !== 1) {
+      ctx.save();
+      ctx.translate(Math.round(x), Math.round(y));
+      ctx.scale(flipX ? -1 : 1, 1);
+      ctx.drawImage(sp, Math.round(-dw / 2), Math.round(-dh / 2), Math.round(dw), Math.round(dh));
+      ctx.restore();
+    } else {
+      ctx.drawImage(sp, Math.round(x - dw / 2), Math.round(y - dh / 2), Math.round(dw), Math.round(dh));
+    }
+  }
+
+  // Colored radial lighting sprites
+  const LIGHTS = {};
+  function getLight(tint) {
+    if (LIGHTS[tint]) return LIGHTS[tint];
+    const cv = mkCanvas(64, 64), ctx = cv.getContext('2d');
+    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    if (tint === 'mask') {
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.55, 'rgba(255,255,255,0.62)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+    } else {
+      g.addColorStop(0, tint);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+    }
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    LIGHTS[tint] = cv;
+    return cv;
+  }
+
+  return { pxText, getSprite, drawSprite, getLight, shadeColor };
+})();
+
+/* ============================================================================
+   4. CONTENT DATABASES (SOULS, ACTIVES, ITEMS, SYNERGIES, LORE, ENEMIES, BOSSES)
+   ============================================================================ */
+const RARITY_INFO = {
+  common: { label: 'Comum',      col: '#c9c1d9', cls: 'r-common', glow: 'rgba(200,190,220,0.22)' },
+  rare:   { label: 'Raro',       col: '#7fd1e8', cls: 'r-rare',   glow: 'rgba(127,209,232,0.34)' },
+  epic:   { label: 'Épico',      col: '#c77dff', cls: 'r-epic',   glow: 'rgba(199,125,255,0.42)' },
+  legend: { label: 'Lendário',   col: '#f1c40f', cls: 'r-legend', glow: 'rgba(241,196,15,0.48)' },
+  secret: { label: 'Relíquia',   col: '#ff5e7e', cls: 'r-secret', glow: 'rgba(255,94,126,0.52)' }
+};
+
+const ACTIVES = [
+  /* 0 - Original */ { name: 'Núcleo Nova',      cost: 3, desc: 'Dispara um anel devastador de 16 projéteis perfurantes.' },
+  /* 1 - Original */ { name: 'Cálice Profano',   cost: 4, desc: 'Restaura 3 de vida instantaneamente.' },
+  /* 2 - Alma */     { name: 'Pulso Etéreo',     cost: 3, desc: 'Onda espiritual que repele inimigos e anula projéteis próximos.' },
+  /* 3 - Sombra */   { name: 'Lâmina Oculta',    cost: 3, desc: 'Avança nas sombras lançando 5 adagas perfurantes letais.' },
+  /* 4 - Brasa */    { name: 'Erupção Solar',    cost: 4, desc: 'Explosão ígnea que incendeia todos os inimigos ao redor.' },
+  /* 5 - Penitente*/ { name: 'Sacrifício',       cost: 3, desc: 'Gasta 1 de vida para lançar rajada vampírica que cura ao matar.' },
+  /* 6 - Oráculo */  { name: 'Julgamento Astral',cost: 4, desc: 'Invoca 6 orbes astrais teleguiados contra os alvos próximos.' },
+  /* 7 - Eco */      { name: 'Fenda Temporal',   cost: 4, desc: 'Congela parcialmente o tempo: retarda inimigos e tiros por 3s.' }
+];
+
+const SOULS = [
+  {
+    id: 0, name: 'Alma', sprite: 'soul_alma', col: '#e8e0f0', eye: '#7fd1e8',
+    mod: {}, unlockText: 'Inicial',
+    passiveName: 'Luz Persistente',
+    passiveDesc: '+15% alcance de luz e +10% chance de encontrar almas e corações.',
+    activeId: 2
+  },
+  {
+    id: 1, name: 'Sombra', sprite: 'soul_sombra', col: '#7fd1e8', eye: '#ffffff',
+    mod: { sp: 22, mh: -2, cr: 0.08 }, unlockText: 'Derrote o 1º chefe (Carcereiro)',
+    passiveName: 'Passo Fantasma',
+    passiveDesc: 'Dash 35% mais rápido para recarregar e fere inimigos ao atravessá-los.',
+    activeId: 3
+  },
+  {
+    id: 2, name: 'Brasa', sprite: 'soul_brasa', col: '#ff7a45', eye: '#ffe066',
+    mod: { dm: 1.5, sp: -12, mh: 2 }, unlockText: 'Vença a campanha do ABYSS',
+    passiveName: 'Coração de Forja',
+    passiveDesc: 'Seus tiros podem incendiar inimigos; ao sofrer dano, explode em faíscas.',
+    activeId: 4
+  },
+  {
+    id: 3, name: 'Penitente', sprite: 'soul_penitente', col: '#e04f6e', eye: '#ffd2d2',
+    mod: { dm: 0.5, sp: -2, mh: 0 }, unlockText: 'Abra uma passagem secreta',
+    passiveName: 'Sangue Antigo',
+    passiveDesc: 'Quanto menos vida possuir, maior seu dano (até +50%) e cadência.',
+    activeId: 5
+  },
+  {
+    id: 4, name: 'Oráculo', sprite: 'soul_oraculo', col: '#c084fc', eye: '#f1c40f',
+    mod: { mh: -1, lf: 0.25, hm: 0.5 }, unlockText: 'Colete 8 artefatos na coleção',
+    passiveName: 'Visão Profunda',
+    passiveDesc: 'Revela salas adjacentes no mapa e concede leve teleguiamento natural.',
+    activeId: 6
+  },
+  {
+    id: 5, name: 'Eco do Vazio', sprite: 'soul_eco', col: '#3ddc97', eye: '#a6ffea',
+    mod: { mh: -1, sp: 4, cr: 0.05 }, unlockText: 'Derrote o 2º chefe (Olho Vazio)',
+    passiveName: 'Ressonância',
+    passiveDesc: 'Todo 4º disparo sai ampliado e aplica Marca (+30% dano recebido).',
+    activeId: 7
+  }
+];
+
+/* 36 Items: indices 0..15 strictly preserve all 16 original items */
+const ITEMS = [
+  /* 0  */ { name:'Coração de Cinzas', desc:'+2 vida máxima e cura +2', rarity:'common', fn:p=>{p.mh+=2;p.hp=Math.min(p.mh,p.hp+2)}, tags:['vida'] },
+  /* 1  */ { name:'Lágrima Rubra',     desc:'+1 de dano base', rarity:'common', fn:p=>{p.dm+=1}, tags:['dano'] },
+  /* 2  */ { name:'Pavio Curto',       desc:'+22% velocidade de disparo', rarity:'common', fn:p=>{p.ra=Math.max(0.11,p.ra*0.78)}, tags:['cadencia'] },
+  /* 3  */ { name:'Sapatos de Sombra', desc:'+14 velocidade de movimento', rarity:'common', fn:p=>{p.sp=Math.min(135,p.sp+14)}, tags:['mobilidade'] },
+  /* 4  */ { name:'Olho de Corvo',     desc:'+alcance e +20 vel. do projétil', rarity:'common', fn:p=>{p.lf+=0.35;p.ss+=20}, tags:['alcance'] },
+  /* 5  */ { name:'Espinho Fantasma',  desc:'Tiros atravessam +2 inimigos', rarity:'rare', fn:p=>{p.pc+=2}, tags:['perfurar'] },
+  /* 6  */ { name:'Bússola Vil',       desc:'Tiros perseguem inimigos próximos', rarity:'rare', fn:p=>{p.hm+=1}, tags:['teleguiado'] },
+  /* 7  */ { name:'Tridente',          desc:'+1 tiro lateral em leque', rarity:'rare', fn:p=>{p.mu=Math.min(4,p.mu+1)}, tags:['multi'] },
+  /* 8  */ { name:'Cálice Voraz',      desc:'Chance de curar ao abater inimigos', rarity:'epic', fn:p=>{p.vm=Math.min(0.45,p.vm+0.12)}, tags:['vampiro'] },
+  /* 9  */ { name:'Lente Cruel',       desc:'+20% chance de acerto crítico', rarity:'rare', fn:p=>{p.cr=Math.min(0.75,p.cr+0.2)}, tags:['critico'] },
+  /* 10 */ { name:'Espelho Partido',   desc:'Tiros ricocheteiam nas paredes (+2)', rarity:'rare', fn:p=>{p.bn+=2}, tags:['ricochete'] },
+  /* 11 */ { name:'Anel Ardente',      desc:'Tiros aplicam Queimadura contínua', rarity:'rare', fn:p=>{p.bu=1}, tags:['fogo'] },
+  /* 12 */ { name:'Pacto Sombrio',     desc:'Dano x1,55 · -2 vida máxima', rarity:'epic', fn:p=>{p.dm*=1.55;p.mh=Math.max(2,p.mh-2);p.hp=Math.min(p.hp,p.mh)}, tags:['pacto','dano'] },
+  /* 13 */ { name:'Coroa Rachada',     desc:'Dobra todas as almas obtidas', rarity:'epic', fn:p=>{p.sm=Math.min(8,p.sm*2)}, tags:['almas'] },
+  /* 14 */ { name:'Núcleo Nova',       desc:'Ativo: anel de 16 tiros perfurantes', rarity:'epic', fn:p=>{p.ac=0;p.ch=Math.max(p.ch,ACTIVES[0].cost)}, tags:['ativo'] },
+  /* 15 */ { name:'Cálice Profano',    desc:'Ativo: restaura 3 de vida', rarity:'epic', fn:p=>{p.ac=1;p.ch=Math.max(p.ch,ACTIVES[1].cost)}, tags:['ativo','vida'] },
+  /* 16 */ { name:'Pedra Afiada',      desc:'+0.8 dano e +15% vel. do projétil', rarity:'common', fn:p=>{p.dm+=0.8;p.ss+=22}, tags:['dano'] },
+  /* 17 */ { name:'Botas de Mercúrio', desc:'Recarga do Dash reduzida em 25%', rarity:'common', fn:p=>{p.dcd*=0.75}, tags:['mobilidade'] },
+  /* 18 */ { name:'Bolsa de Ossos',    desc:'+6 moedas imediatas e melhor saque', rarity:'common', fn:p=>{p.co+=6;p.lk+=0.15}, tags:['ouro'] },
+  /* 19 */ { name:'Vela Eterna',       desc:'+25% raio de luz e +1 armadura', rarity:'common', fn:p=>{p.lt+=0.25;p.ar+=1}, tags:['luz','defesa'] },
+  /* 20 */ { name:'Presa Gélida',      desc:'Tiros aplicam Lentidão gélida', rarity:'rare', fn:p=>{p.ch2=1}, tags:['gelo'] },
+  /* 21 */ { name:'Frasco Tóxico',     desc:'Tiros aplicam Veneno cumulativo', rarity:'rare', fn:p=>{p.po=1}, tags:['veneno'] },
+  /* 22 */ { name:'Escudo Etéreo',     desc:'+2 armadura e +1 ao mudar de andar', rarity:'rare', fn:p=>{p.ar+=2;p.arRegen=1}, tags:['defesa'] },
+  /* 23 */ { name:'Ímã de Almas',      desc:'Atrai moedas e corações à distância', rarity:'common', fn:p=>{p.mag+=72}, tags:['ouro'] },
+  /* 24 */ { name:'Eco Gêmeo',         desc:'25% de chance de disparar rajada dupla', rarity:'epic', fn:p=>{p.dbl=Math.min(0.75,p.dbl+0.25)}, tags:['multi'] },
+  /* 25 */ { name:'Runa de Vingança',  desc:'Ao sofrer dano, dispara explosão arcana', rarity:'epic', fn:p=>{p.rev=1}, tags:['defesa'] },
+  /* 26 */ { name:'Manto Espectral',   desc:'Dash solta 4 projéteis sombrios', rarity:'epic', fn:p=>{p.dsh=1}, tags:['mobilidade'] },
+  /* 27 */ { name:'Ampulheta Quebrada',desc:'Tiros inimigos 15% mais lentos · +1 carga', rarity:'epic', fn:p=>{p.slowB=1;p.ch=Math.min(9,p.ch+1)}, tags:['tempo'] },
+  /* 28 */ { name:'Coração do Abismo', desc:'+3 vida máx, +1.5 dano e cura total', rarity:'legend', fn:p=>{p.mh+=3;p.hp=p.mh;p.dm+=1.5}, tags:['vida','dano'] },
+  /* 29 */ { name:'Olho Onisciente',   desc:'Revela o andar todo · +15% crítico · teleguiado', rarity:'legend', fn:p=>{p.cr=Math.min(0.75,p.cr+0.15);p.hm+=0.8;p.lf+=0.3;p.mapAll=1}, tags:['teleguiado','critico'] },
+  /* 30 */ { name:'Cetro Carmesim',    desc:'Tiros causam explosão em área e +1.8 dano', rarity:'legend', fn:p=>{p.aoe=Math.max(p.aoe,22);p.dm+=1.8}, tags:['explosao','dano'] },
+  /* 31 */ { name:'Asas Caídas',       desc:'Permite flutuar sobre abismos e espinhos · +12 vel.', rarity:'legend', fn:p=>{p.fl=1;p.sp=Math.min(135,p.sp+12)}, tags:['mobilidade'] },
+  /* 32 */ { name:'Primeira Luz',      desc:'Relíquia: +30% luz, tiros marcam inimigos (+30% dano)', rarity:'secret', fn:p=>{p.lt+=0.3;p.mk=1;p.dm+=1}, tags:['luz','marca'] },
+  /* 33 */ { name:'Selo do Carcereiro',desc:'Relíquia: Dash atordoa inimigos próximos e +2 armadura', rarity:'secret', fn:p=>{p.stunDash=1;p.ar+=2}, tags:['controle','defesa'] },
+  /* 34 */ { name:'Pupila do Vazio',   desc:'Relíquia: +2 perfuração, +20% crítico, +1 tiro', rarity:'secret', fn:p=>{p.pc+=2;p.cr=Math.min(0.75,p.cr+0.2);p.mu=Math.min(4,p.mu+1)}, tags:['perfurar','critico'] },
+  /* 35 */ { name:'Coroa do Sem-Nome', desc:'Relíquia: todos os atributos aumentados + +1 vida/andar', rarity:'secret', fn:p=>{p.dm*=1.25;p.sp=Math.min(135,p.sp+10);p.ra=Math.max(0.11,p.ra*0.86);p.mh+=2;p.hp+=2;p.crownRegen=1}, tags:['vida','dano'] }
+];
+
+const SYNERGIES = [
+  { id: 0, name: 'Chama Fantasma',       req: [11, 5], desc: 'Tiros atravessam incendiando com fogo azul (+35% dano de fogo).' },
+  { id: 1, name: 'Chuva de Estilhaços',  req: [7, 10], desc: 'Ricochetes ganham +25% de dano a cada parede atingida.' },
+  { id: 2, name: 'Caçador Implacável',   req: [6, 4],  desc: 'Teleguiado mais preciso e +15% de chance crítica.' },
+  { id: 3, name: 'Pacto de Sangue',      req: [12, 8], desc: 'Acertos críticos têm chance de restaurar vida em sangue.' },
+  { id: 4, name: 'Alquimia Caótica',     req: [11, 21],desc: 'Fogo e veneno juntos causam explosão elemental nos alvos.' },
+  { id: 5, name: 'Soberania Sombria',    req: [13, 26],desc: 'Dash sombrio aplica Marca e gera almas bônus ao abater.' },
+  { id: 6, name: 'Estrela Colapsante',   req: [14, 30],desc: 'Núcleo Nova dispara projéteis explosivos maiores.' },
+  { id: 7, name: 'Graça Profana',        req: [15, 0], desc: 'Cálice Profano também concede +1 de armadura etérea.' }
+];
+
+const LORE = [
+  { id: 0, title: 'Fragmento I — Antes da Queda', text: '“Havia um céu acima das torres, mas ninguém se lembra da cor. Apenas sabemos que alguém fechou as portas por dentro.”' },
+  { id: 1, title: 'Fragmento II — O Carcereiro', text: '“Ele forjou as próprias correntes quando percebeu que o que guardava não queria fugir — queria ser esquecido.”' },
+  { id: 2, title: 'Fragmento III — Cinzas e Moedas', text: '“As moedas deste lugar não compram pão. Compram fragmentos de quem você era antes de esquecer seu nome.”' },
+  { id: 3, title: 'Fragmento IV — O Olho Vazio', text: '“Não há pálpebras no santuário. O Olho observa cada corredor porque, no instante em que desviar o olhar, tudo deixará de existir.”' },
+  { id: 4, title: 'Fragmento V — A Sombra Fendida', text: '“Quando a primeira alma tentou escapar, partiu-se contra o umbral. Metade seguiu adiante; a outra ainda corre nas paredes.”' },
+  { id: 5, title: 'Fragmento VI — Brasa Antiga', text: '“Mesmo na pedra mais fria do Abismo restou uma centelha teimosa. O fogo não odeia a escuridão; apenas recusa o silêncio.”' },
+  { id: 6, title: 'Fragmento VII — As Paredes Ouvem', text: '“Algumas rachaduras não nasceram do tempo. Foram abertas a unhas por aqueles que sabiam haver outro caminho.”' },
+  { id: 7, title: 'Fragmento VIII — O Pacto', text: '“Sangue por força, vida por lucidez. Cada altar cobra um pedaço do que já estava condenado.”' },
+  { id: 8, title: 'Fragmento IX — A Coroa Quebrada', text: '“O soberano não perdeu a coroa em batalha. Ele a partiu para que ninguém jamais suportasse seu peso inteiro.”' },
+  { id: 9, title: 'Fragmento X — Ecos no Espelho', text: '“Se o seu reflexo piscar depois de você, feche os olhos e atravesse a porta sem olhar para trás.”' },
+  { id:10, title: 'Fragmento XI — O Abismo', text: '“O Abismo não é um lugar sob a terra. É a pergunta que permanece quando todas as memórias se apagam.”' },
+  { id:11, title: 'Fragmento XII — Retorno', text: '“Libertar uma alma não destrói o Abismo. Apenas acende um farol para a próxima que despertar no escuro.”' }
+];
+
+const ENEMIES = [
+  /* 0 - Original */ { name:'Vulto',             h:3, s:30, k:'bat',      c:'#8e5bd1', eye:'#f1c40f', a:0, z:12, fly:0 },
+  /* 1 - Original */ { name:'Acólito Rubro',     h:4, s:24, k:'cultist',  c:'#c0392b', eye:'#ffd24a', a:1, z:13, fly:0 },
+  /* 2 - Original */ { name:'Bruto de Chifres',  h:6, s:26, k:'brute',    c:'#e67e22', eye:'#ff4d4d', a:2, z:18, fly:0 },
+  /* 3 - Original */ { name:'Espectro',          h:3, s:36, k:'phantom',  c:'#7fd1e8', eye:'#ffffff', a:3, z:12, fly:1 },
+  /* 4 - Original */ { name:'Sentinela do Olho', h:7, s:0,  k:'eye',      c:'#3ddc97', eye:'#ff3b5c', a:4, z:14, fly:1 },
+  /* 5 - Original */ { name:'Massa Abissal',     h:8, s:22, k:'slime',    c:'#6fb34a', eye:'#fff275', a:5, z:17, fly:0 },
+  /* 6 - Original */ { name:'Cria Abissal',      h:2, s:42, k:'slime',    c:'#86d45f', eye:'#ffffff', a:0, z:10, fly:0 },
+  /* 7 - New */      { name:'Tecelão Sombrio',   h:5, s:20, k:'weaver',   c:'#a855f7', eye:'#f1c40f', a:6, z:13, fly:0 },
+  /* 8 - New */      { name:'Guardião de Osso',  h:7, s:22, k:'shielder', c:'#94a3b8', eye:'#ff6b6b', a:7, z:14, fly:0, shield:1 },
+  /* 9 - New */      { name:'Invocador',         h:6, s:18, k:'summoner', c:'#d946ef', eye:'#7fd1e8', a:8, z:14, fly:0 },
+  /* 10 - New */     { name:'Bomba Carmesim',    h:3.5,s:38,k:'bomber',   c:'#ef4444', eye:'#fff275', a:9, z:12, fly:0 },
+  /* 11 - New */     { name:'Atirador Espectral',h:4, s:22, k:'sniper',   c:'#38bdf8', eye:'#ff4757', a:10,z:13, fly:0 }
+];
+
+const ELITE_MODS = [
+  { id:'fogo',   label:'Ígneo',    col:'#ff6b35', hpMul:1.55, spdMul:1.08 },
+  { id:'veloce', label:'Veloce',   col:'#38bdf8', hpMul:1.35, spdMul:1.32 },
+  { id:'sombrio',label:'Sombrio',  col:'#c084fc', hpMul:1.50, spdMul:1.10 },
+  { id:'ferreo', label:'Blindado', col:'#f1c40f', hpMul:1.85, spdMul:0.95 }
+];
+
+const BOSSES = [
+  {
+    id: 0, name: 'Carcereiro', title: 'Guardião das Correntes',
+    h: 95, k: 'boss_warden', c: '#c0392b', eye: '#ffd24a', size: 28,
+    intro: '“Nenhuma alma atravessa sem pagar com ferro e cinzas.”',
+    defeat: 'As correntes partem-se com um estrondo metálico.'
+  },
+  {
+    id: 1, name: 'Olho Vazio', title: 'Vigia do Santuário',
+    h: 145, k: 'boss_eye', c: '#a35bd1', eye: '#ff3b5c', size: 30,
+    intro: '“Eu vi o momento em que você hesitou. E vi o seu fim.”',
+    defeat: 'A pupila estilhaça-se em poeira estelar silenciosa.'
+  },
+  {
+    id: 2, name: 'O Abismo', title: 'Soberano do Sem-Fundo',
+    h: 215, k: 'boss_abyss', c: '#3d5af1', eye: '#7fd1e8', size: 32,
+    intro: '“Desça o quanto quiser. Toda profundidade pertence a mim.”',
+    defeat: 'O véu primordial rasga-se e uma fresta de luz emerge.'
+  }
+];
+
+const ACHIEVEMENTS = [
+  /* 0 - Original */ { name:'Primeiro Sangue',    desc:'Derrote um inimigo.',                        reward: 3 },
+  /* 1 - Original */ { name:'Carcereiro Caído',   desc:'Derrote o 1º chefe (Carcereiro).',           reward: 10 },
+  /* 2 - Original */ { name:'Colecionador',       desc:'Tenha 5 ou mais itens em uma única partida.',reward: 8 },
+  /* 3 - Original */ { name:'Segredo Revelado',   desc:'Abra uma passagem secreta na parede.',       reward: 10 },
+  /* 4 - Original */ { name:'Alma Libertada',     desc:'Vença a campanha principal do ABYSS.',       reward: 25 },
+  /* 5 */            { name:'Pupila Estilhaçada', desc:'Derrote o 2º chefe (Olho Vazio).',           reward: 12 },
+  /* 6 */            { name:'Caçador de Ecos',    desc:'Descubra 5 Fragmentos de Memória.',          reward: 10 },
+  /* 7 */            { name:'Arquivista do Abismo',desc:'Descubra todos os 12 Fragmentos de Memória.',reward: 25 },
+  /* 8 */            { name:'Fusão Arcana',       desc:'Ative sua primeira sinergia de itens.',      reward: 10 },
+  /* 9 */            { name:'Mestre da Arena',    desc:'Vença uma Sala de Desafio.',                 reward: 10 },
+  /* 10 */           { name:'Intocável',          desc:'Derrote um chefe sem sofrer dano na sala.',  reward: 18 },
+  /* 11 */           { name:'Sombras Vivas',      desc:'Vença o jogo jogando com Sombra ou Brasa.',  reward: 20 },
+  /* 12 */           { name:'Pacto Perfeito',     desc:'Acumule 100 almas no total.',                reward: 10 },
+  /* 13 */           { name:'Sem Fundo',          desc:'Alcance o Andar 5 no Modo Infinito.',        reward: 25 },
+  /* 14 */           { name:'Riqueza Oculta',     desc:'Colete 15 artefatos distintos na coleção.',  reward: 15 },
+  /* 15 */           { name:'Todas as Almas',     desc:'Desbloqueie todas as 6 Almas jogáveis.',     reward: 30 }
+];
+
+const UPGRADES = [
+  { key:'hp', name:'Vitalidade Etérea',  desc:'+1 vida máxima inicial por nível',   max:4, base:20, step:20 },
+  { key:'dm', name:'Fúria Abissal',      desc:'+10% de dano inicial por nível',     max:5, base:25, step:25 },
+  { key:'sp', name:'Passos Velozes',     desc:'+5% velocidade de movimento',        max:4, base:22, step:22 },
+  { key:'cr', name:'Instinto Letal',     desc:'+4% chance de crítico inicial',      max:4, base:25, step:25 },
+  { key:'ft', name:'Fortuna das Cinzas', desc:'+2 moedas iniciais e +10% almas',    max:4, base:24, step:24 },
+  { key:'cd', name:'Fluxo Arcano',       desc:'-10% recarga do Dash por nível',     max:3, base:30, step:30 }
+];
+
+const FLOOR_THEMES = [
+  { name: 'Masmorras do Carcereiro', c: ['#1b132b','#221836','#382952','#523e75'], trim:'#c0392b', tint:'rgba(255,165,90,0.22)' },
+  { name: 'Santuário do Olho Vazio', c: ['#142428','#192e33','#29484f','#3e6a73'], trim:'#a35bd1', tint:'rgba(163,91,209,0.24)' },
+  { name: 'Coração do Abismo',       c: ['#23121b','#2d1723','#482436','#6e3852'], trim:'#3d5af1', tint:'rgba(90,140,255,0.26)' },
+  { name: 'Fenda Sem-Fim',           c: ['#0e1120','#14192e','#222b4d','#364375'], trim:'#3ddc97', tint:'rgba(61,220,151,0.22)' }
+];
+
+const ROOM_COLORS = {
+  s:'#7fd1e8', c:'#8a7fa8', b:'#c0392b', t:'#f1c40f',
+  h:'#3ddc97', r:'#5eead4', d:'#fb923c', e:'#c084fc', x:'#ff5e7e'
+};
+const ROOM_NAMES = {
+  s:'Entrada', c:'Câmara', b:'Chefe', t:'Tesouro',
+  h:'Santuário', r:'Descanso', d:'Desafio', e:'Evento', x:'Secreta'
+};
+
+/* ============================================================================
+   5. PROCEDURAL DUNGEON GENERATOR & ROOM CONNECTIVITY VALIDATION
+   ============================================================================ */
+const Dungeon = (() => {
+  const rg = (M, x, y) => M[x + ',' + y];
+
+  function mkRoom(M, x, y, t) {
+    // Diverse room dimensions (always odd width/height so centered doors align cleanly)
+    let w = 15, h = 9, tpl = 'open';
+    if (t === 'b') { w = 21; h = 13; tpl = 'arena'; }
+    else if (t === 'c' || t === 'd') {
+      const shapes = [
+        [15, 9, 'pillars'],
+        [17, 11, 'open'],
+        [17, 11, 'cross_chasm'],
+        [17, 11, 'corners'],
+        [19, 9, 'bridge'],
+        [15, 11, 'shrine_ring'],
+        [17, 9, 'gauntlet']
+      ];
+      const pick = pk(shapes);
+      w = pick[0]; h = pick[1]; tpl = pick[2];
+    } else if (t === 't' || t === 'x' || t === 'r' || t === 'e' || t === 'h') {
+      w = 15; h = 9;
+      tpl = t === 'h' ? 'shop' : t === 'r' ? 'rest' : t === 't' ? 'treasure' : t === 'e' ? 'event' : 'secret';
+    }
+    const r = {
+      x, y, w, h, t, tpl,
+      d: [0, 0, 0, 0], // 0:none, 1:open/locked door, 2:secret cracked wall
+      cl: 'sthrx'.includes(t) ? 1 : 0, // d and b start/trigger combat, c triggers combat
+      v: 0,
+      revealed: 0,
+      g: new Array(w * h).fill(0),
+      props: [],
+      en: [],
+      it: [],
+      pk: [],
+      decals: [],
+      td: 0,
+      challengeState: t === 'd' ? 0 : 2, // 0=waiting altar, 1=active wave, 2=done
+      challengeWave: 0
+    };
+    M[x + ',' + y] = r;
+    return r;
+  }
+
+  function linkRooms(a, b, type) {
+    const i = D.findIndex(q => q[0] === b.x - a.x && q[1] === b.y - a.y);
+    if (i < 0) return;
+    a.d[i] = type;
+    b.d[i ^ 1] = type;
+  }
+
+  function doorTilePos(r, dir) {
+    const cx = r.w >> 1, cy = r.h >> 1;
+    if (dir === 0) return [cx, 0];
+    if (dir === 1) return [cx, r.h - 1];
+    if (dir === 2) return [0, cy];
+    return [r.w - 1, cy];
+  }
+
+  function insideDoorPos(r, dir) {
+    const cx = r.w >> 1, cy = r.h >> 1;
+    if (dir === 0) return [cx, 1];
+    if (dir === 1) return [cx, r.h - 2];
+    if (dir === 2) return [1, cy];
+    return [r.w - 2, cy];
+  }
+
+  // Build room tile grid + guarantee 100% BFS walkability across all doors & center
+  function buildGrid(r, floorNum) {
+    const { w, h, tpl } = r;
+    const g = new Array(w * h).fill(0);
+    const set = (x, y, v) => { if (x > 0 && y > 0 && x < w - 1 && y < h - 1) g[y * w + x] = v; };
+    const cx = w >> 1, cy = h >> 1;
+
+    // Outer perimeter walls (1)
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (x === 0 || y === 0 || x === w - 1 || y === h - 1) g[y * w + x] = 1;
+      }
+    }
+
+    if (tpl === 'pillars') {
+      set(3, 2, 1); set(w - 4, 2, 1);
+      set(3, h - 3, 1); set(w - 4, h - 3, 1);
+      if (Math.random() < 0.5) { set(cx - 2, cy, 7); set(cx + 2, cy, 7); }
+    } else if (tpl === 'cross_chasm') {
+      // 4 chasm corners leaving spacious cross walkways
+      for (let y = 2; y <= 3; y++) for (let x = 2; x <= 4; x++) {
+        set(x, y, 5); set(w - 1 - x, y, 5);
+        set(x, h - 1 - y, 5); set(w - 1 - x, h - 1 - y, 5);
+      }
+    } else if (tpl === 'corners') {
+      for (const [ox, oy] of [[1,1],[w-3,1],[1,h-3],[w-3,h-3]]) {
+        set(ox, oy, 1); set(ox + 1, oy, 1); set(ox, oy + 1, 1);
+      }
+    } else if (tpl === 'bridge') {
+      // Abyssal chasms along top/bottom interior leaving wide central + side lanes
+      for (let x = 3; x < w - 3; x++) {
+        if (Math.abs(x - cx) > 1) {
+          set(x, 2, 5); set(x, h - 3, 5);
+        }
+      }
+      set(cx - 3, cy, 1); set(cx + 3, cy, 1);
+    } else if (tpl === 'shrine_ring') {
+      set(cx - 2, cy - 2, 1); set(cx + 2, cy - 2, 1);
+      set(cx - 2, cy + 2, 1); set(cx + 2, cy + 2, 1);
+      if (floorNum >= 2) { set(cx - 3, cy, 6); set(cx + 3, cy, 6); } // spikes
+    } else if (tpl === 'gauntlet') {
+      set(4, 2, 1); set(4, h - 3, 1);
+      set(w - 5, 2, 1); set(w - 5, h - 3, 1);
+      set(cx, 2, 6); set(cx, h - 3, 6);
+    } else if (tpl === 'arena') {
+      // Boss arena obstacles tailored to floor
+      if (floorNum % 3 === 1) {
+        // Warden pillars
+        set(5, 3, 1); set(w - 6, 3, 1); set(5, h - 4, 1); set(w - 6, h - 4, 1);
+      } else if (floorNum % 3 === 2) {
+        // Eye observatory corner chasms
+        set(2, 2, 5); set(3, 2, 5); set(2, 3, 5);
+        set(w - 3, 2, 5); set(w - 4, 2, 5); set(w - 3, 3, 5);
+        set(2, h - 3, 5); set(3, h - 3, 5); set(2, h - 4, 5);
+        set(w - 3, h - 3, 5); set(w - 4, h - 3, 5); set(w - 3, h - 4, 5);
+      } else {
+        // Abyss throne pillars
+        set(4, 3, 1); set(w - 5, 3, 1); set(4, h - 4, 1); set(w - 5, h - 4, 1);
+      }
+    }
+
+    // Random minor breakable urns (tile 7) in combat/treasure/secret rooms
+    if (r.t === 'c' || r.t === 'x' || r.t === 't') {
+      for (let k = ri(2, 4); k--;) {
+        const ux = ri(2, w - 3), uy = ri(2, h - 3);
+        if (g[uy * w + ux] === 0 && (Math.abs(ux - cx) > 1 || Math.abs(uy - cy) > 1)) {
+          g[uy * w + ux] = 7;
+        }
+      }
+    }
+
+    // Clear all door entry tiles and center
+    g[cy * w + cx] = 0;
+    for (let i = 0; i < 4; i++) {
+      if (r.d[i]) {
+        const [ix, iy] = insideDoorPos(r, i);
+        g[iy * w + ix] = 0;
+        // Also clear adjacent tile toward center
+        const nx = ix + (ix < cx ? 1 : ix > cx ? -1 : 0);
+        const ny = iy + (iy < cy ? 1 : iy > cy ? -1 : 0);
+        g[ny * w + nx] = 0;
+      }
+    }
+
+    // BFS walkability check from center: ensure EVERY active door is reachable via floor tiles!
+    const visited = new Uint8Array(w * h);
+    const q = [[cx, cy]];
+    visited[cy * w + cx] = 1;
+    const isWalkable = t => t === 0 || t === 6 || t === 7;
+    while (q.length) {
+      const [px, py] = q.shift();
+      for (const [dx, dy] of D) {
+        const nx = px + dx, ny = py + dy;
+        if (nx > 0 && ny > 0 && nx < w - 1 && ny < h - 1) {
+          const idx = ny * w + nx;
+          if (!visited[idx] && isWalkable(g[idx])) {
+            visited[idx] = 1;
+            q.push([nx, ny]);
+          }
+        }
+      }
+    }
+
+    // Carve safe corridor if any door entry wasn't reached
+    for (let i = 0; i < 4; i++) {
+      if (!r.d[i]) continue;
+      const [ix, iy] = insideDoorPos(r, i);
+      if (!visited[iy * w + ix]) {
+        let tx = ix, ty = iy;
+        while (tx !== cx || ty !== cy) {
+          g[ty * w + tx] = 0;
+          if (tx !== cx) tx += tx < cx ? 1 : -1;
+          else if (ty !== cy) ty += ty < cy ? 1 : -1;
+        }
+      }
+    }
+
+    r.g = g;
+  }
+
+  function populateProps(r, floorNum) {
+    const cx = (r.w * TS) / 2, cy = (r.h * TS) / 2;
+    r.props = [];
+
+    // Wall torches on corners/mid-walls for atmospheric lighting
+    r.props.push(
+      { k: 'torch', x: 24, y: 18 },
+      { k: 'torch', x: r.w * TS - 24, y: 18 },
+      { k: 'torch', x: 24, y: r.h * TS - 18 },
+      { k: 'torch', x: r.w * TS - 24, y: r.h * TS - 18 }
+    );
+
+    if (r.t === 's') {
+      // Starting room monolith with lore fragment or floor clue
+      const loreId = (floorNum - 1) % LORE.length;
+      r.props.push({
+        k: 'monolith', x: cx - 44, y: cy - 28,
+        loreId, used: 0, label: 'Monólito Antigo'
+      });
+    } else if (r.t === 'r') {
+      // Rest room: Ethereal Bonfire / Soul Basin
+      r.props.push({
+        k: 'fountain', x: cx, y: cy, used: 0, label: 'Fonte da Alma (+2 Vida)'
+      });
+      r.props.push({
+        k: 'monolith', x: cx + 48, y: cy - 24,
+        loreId: ri(0, LORE.length - 1), used: 0, label: 'Inscrição Antiga'
+      });
+    } else if (r.t === 'd') {
+      // Challenge room obelisk
+      r.props.push({
+        k: 'challenge', x: cx, y: cy, used: 0, label: 'Obelisco do Desafio'
+      });
+    } else if (r.t === 'e') {
+      // Random narrative event room
+      const evTypes = ['altar_blood', 'altar_ash', 'mirror', 'lore_shrine'];
+      const ev = pk(evTypes);
+      const labels = {
+        altar_blood: 'Altar de Sangue (-2 Vida -> Artefato)',
+        altar_ash:   'Altar de Cinzas ($5 -> Bênção)',
+        mirror:      'Espelho Abissal (Revelar Mapa / Risco)',
+        lore_shrine: 'Santuário da Memória'
+      };
+      r.props.push({
+        k: ev, x: cx, y: cy, used: 0, label: labels[ev],
+        loreId: ri(0, LORE.length - 1)
+      });
+    } else if (r.t === 'h') {
+      // Shopkeeper echo + reroll pedestal
+      r.props.push({
+        k: 'reroll', x: cx, y: cy - 34, used: 0, label: 'Rezar por Troca ($3)'
+      });
+    } else if (r.t === 'x') {
+      r.props.push({
+        k: 'monolith', x: cx - 40, y: cy - 24,
+        loreId: ri(6, LORE.length - 1), used: 0, label: 'Registro Secreto'
+      });
+    }
+  }
+
+  function genFloor(floorNum) {
+    let M = {};
+    const targetCount = Math.min(18, 7 + floorNum * 2 + ri(0, 2));
+    const Ls = [mkRoom(M, 3, 3, 's')];
+
+    for (let n = 0; Ls.length < targetCount && n < 600; n++) {
+      const c = pk(Ls);
+      const d = D[ri(0, 3)];
+      const a = c.x + d[0], b = c.y + d[1];
+      if (a < 0 || b < 0 || a > 6 || b > 6 || rg(M, a, b)) continue;
+      // Avoid dense 2x2 blobs by limiting existing neighbors <= 1 (occasional loop late)
+      const nbrs = D.filter(q => rg(M, a + q[0], b + q[1])).length;
+      if (nbrs > 1) continue;
+      const r = mkRoom(M, a, b, 'c');
+      Ls.push(r);
+      linkRooms(c, r, 1);
+    }
+
+    // BFS distances from start (3,3)
+    const dist = { '3,3': 0 };
+    const q = [Ls[0]];
+    while (q.length) {
+      const c = q.shift();
+      D.forEach((d, i) => {
+        const nb = c.d[i] === 1 && rg(M, c.x + d[0], c.y + d[1]);
+        if (nb && dist[nb.x + ',' + nb.y] == null) {
+          dist[nb.x + ',' + nb.y] = dist[c.x + ',' + c.y] + 1;
+          q.push(nb);
+        }
+      });
+    }
+
+    // Dead ends sorted farthest first
+    const deadEnds = Ls
+      .filter(r => r.t === 'c' && r.d.filter(Boolean).length === 1)
+      .sort((a, b) => dist[b.x + ',' + b.y] - dist[a.x + ',' + a.y]);
+
+    const assignSpecial = (type, preferDeadEnd = true) => {
+      let r = preferDeadEnd ? deadEnds.shift() : null;
+      if (!r) r = Ls.filter(x => x.t === 'c').sort((a, b) => dist[b.x + ',' + b.y] - dist[a.x + ',' + a.y])[0];
+      if (!r) return null;
+      // Rebuild dimensions/shape cleanly for special type
+      const oldD = r.d;
+      const nr = mkRoom(M, r.x, r.y, type);
+      nr.d = oldD;
+      const idx = Ls.indexOf(r);
+      if (idx >= 0) Ls[idx] = nr;
+      return nr;
+    };
+
+    // Mandatory core rooms (preserving original b, t, h + adding r, d, e)
+    assignSpecial('b', true);
+    assignSpecial('t', true);
+    assignSpecial('h', true);
+    assignSpecial('r', false);
+    if (Ls.filter(x => x.t === 'c').length >= 3) assignSpecial('d', false);
+    if (Ls.filter(x => x.t === 'c').length >= 2) assignSpecial('e', false);
+
+    // Secret room placement adjacent to >=1 non-boss, non-start room
+    const cands = [];
+    for (let a = 0; a < 7; a++) {
+      for (let b = 0; b < 7; b++) {
+        if (rg(M, a, b)) continue;
+        const ns = D.map(d => rg(M, a + d[0], b + d[1])).filter(r => r && r.t !== 'b' && r.t !== 's');
+        if (ns.length) cands.push([ns, a, b]);
+      }
+    }
+    if (cands.length) {
+      const maxN = Math.max(...cands.map(c => c[0].length));
+      const [ns, a, b] = pk(cands.filter(c => c[0].length === maxN));
+      const sec = mkRoom(M, a, b, 'x');
+      ns.forEach(n => linkRooms(sec, n, 2)); // 2 = secret cracked wall
+    }
+
+    // Build grids & props for every room on this floor
+    for (const k in M) {
+      buildGrid(M[k], floorNum);
+      populateProps(M[k], floorNum);
+    }
+
+    return M;
+  }
+
+  return { genFloor, doorTilePos, insideDoorPos, rg };
+})();
+
+/* ============================================================================
+   6. GAME STATE, COMBAT, AI, BOSSES, ITEMS & EFFECTS ENGINE
+   ============================================================================ */
+let run = 0, pz = 0, endlessMode = 0, F = 1;
+let M = {}, R = null, P = null;
+let E = [], B = [], PT = [], FT = [], HAZ = [];
+let sh = 0, hitStop = 0, tm = 0, runTime = 0, kills = 0, secretsFound = 0;
+let winT = 0, roomFade = 0, lowCoinWarn = 0, roomDamageTaken = 0;
+let camX = 120, camY = 72;
+let nearInteract = null, bossBannerT = 0, bossBannerObj = null;
+let pendingPick = null; // for active item confirmation or swap if needed
+
+const vib = ms => {
+  if (S.cfg.vib && navigator.vibrate) {
+    try { navigator.vibrate(ms); } catch (_) {}
+  }
+};
+
+function toast(msg, cls = '') {
+  const box = $('toast-box');
+  if (!box) return;
+  while (box.children.length >= 3) box.removeChild(box.firstChild);
+  const el = document.createElement('div');
+  el.className = 'toast ' + cls;
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => {
+    el.style.transition = 'opacity .3s';
+    el.style.opacity = '0';
+    setTimeout(() => el.remove(), 320);
+  }, 2700);
+}
+
+function addFloat(x, y, text, col = '#fff', vy = -22, life = 0.7) {
+  if (S.cfg.vfx === 0 && !String(text).includes('CRIT')) return;
+  if (FT.length >= 60) FT.shift();
+  FT.push({ x, y, text: String(text), col, vy, l: life, ml: life });
+}
+
+function spawnParticles(x, y, n, col, spdMin = 14, spdMax = 62, lifeMin = 0.2, lifeMax = 0.55, sz = 2) {
+  const mult = S.cfg.vfx === 0 ? 0.35 : S.cfg.vfx === 1 ? 0.7 : 1;
+  const count = Math.max(1, Math.round(n * mult));
+  for (let i = 0; i < count && PT.length < 280; i++) {
+    const a = rnd(0, 6.2832), s = rnd(spdMin, spdMax);
+    PT.push({
+      x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+      l: rnd(lifeMin, lifeMax), ml: lifeMax, c: col, sz
+    });
+  }
+}
+
+function addDecal(x, y, c, r = 3) {
+  if (!R || S.cfg.gfx === 0) return;
+  if (R.decals.length >= 38) R.decals.shift();
+  R.decals.push({ x, y, c, r });
+}
+
+function unlockAch(i) {
+  if (S.a[i]) return;
+  S.a[i] = 1;
+  const a = ACHIEVEMENTS[i];
+  if (a) {
+    S.s += a.reward || 0;
+    S.stats.soulsEarned += a.reward || 0;
+    toast('Conquista: ' + a.name + (a.reward ? ` (+${a.reward} almas)` : ''), 'legend');
+    AudioEngine.sfx('rareItem');
+  }
+  saveState();
+}
+
+function checkSoulUnlocks() {
+  // 0: Alma (default), 1: Carcereiro, 2: Win, 3: Secret, 4: 8 items codex, 5: Olho Vazio
+  if (!S.u[3] && (S.a[3] || Object.keys(S.lore).length >= 3)) {
+    S.u[3] = 1; toast('Nova Alma desbloqueada: Penitente!', 'epic');
+  }
+  if (!S.u[4] && Object.keys(S.codexItems).length >= 8) {
+    S.u[4] = 1; toast('Nova Alma desbloqueada: Oráculo!', 'epic');
+  }
+  if (Object.keys(S.codexItems).length >= 15) unlockAch(14);
+  if (Object.keys(S.lore).length >= 5) unlockAch(6);
+  if (Object.keys(S.lore).length >= LORE.length) unlockAch(7);
+  if (S.s >= 100) unlockAch(12);
+  if (S.u.every(Boolean)) unlockAch(15);
+}
+
+function discoverLore(id) {
+  const frag = LORE[id];
+  if (!frag) return;
+  const isNew = !S.lore[id];
+  if (isNew) {
+    S.lore[id] = 1;
+    P.so += 2 * P.sm;
+    checkSoulUnlocks();
+    saveState();
+  }
+  AudioEngine.sfx('lore');
+  toast((isNew ? 'Memória descoberta: ' : '') + frag.title, 'lore');
+  UI.showLoreModal(frag);
+}
+
+/* Tile & Collision helpers */
+function T(tx, ty) {
+  if (!R || tx < 0 || ty < 0 || tx >= R.w || ty >= R.h) return 1;
+  if (tx > 0 && ty > 0 && tx < R.w - 1 && ty < R.h - 1) return R.g[ty * R.w + tx];
+  const cx = R.w >> 1, cy = R.h >> 1;
+  const dir = (tx === cx && ty === 0) ? 0
+            : (tx === cx && ty === R.h - 1) ? 1
+            : (tx === 0 && ty === cy) ? 2
+            : (tx === R.w - 1 && ty === cy) ? 3 : -1;
+  if (dir < 0) return 1;
+  const d = R.d[dir];
+  if (d === 2) return 4;
+  return d ? (R.cl ? 2 : 3) : 1;
+}
+
+function sol(px, py, isFly = false, isBullet = false) {
+  const tx = Math.floor(px / TS), ty = Math.floor(py / TS);
+  const t = T(tx, ty);
+  if (t === 1 || t === 3 || t === 4 || t === 7) return true;
+  if (t === 5 && !isFly && !isBullet) return true;
+  return false;
+}
+
+function bl(x, y, r, isFly = false, isBullet = false) {
+  // Multi-point sample prevents large bosses/brutes clipping narrow pillars
+  for (const sx of [-r, 0, r]) {
+    for (const sy of [-r, 0, r]) {
+      if (sol(x + sx, y + sy, isFly, isBullet)) return true;
+    }
+  }
+  return false;
+}
+
+function spikesActive() {
+  return Math.sin(tm * 2.2) > 0.42;
+}
+function spikesWarning() {
+  const v = Math.sin(tm * 2.2);
+  return v > 0.05 && v <= 0.42;
+}
+
+function smashUrn(tx, ty) {
+  if (!R || tx <= 0 || ty <= 0 || tx >= R.w - 1 || ty >= R.h - 1) return;
+  if (R.g[ty * R.w + tx] !== 7) return;
+  R.g[ty * R.w + tx] = 0;
+  const wx = tx * TS + 8, wy = ty * TS + 8;
+  spawnParticles(wx, wy, 10, '#9a8eb3', 20, 65);
+  addDecal(wx, wy, '#2d223f', 5);
+  AudioEngine.sfx('hit');
+  const roll = Math.random();
+  if (roll < 0.28 + P.lk * 0.2) R.pk.push({ x: wx, y: wy, k: 0 });
+  else if (roll < 0.34) R.pk.push({ x: wx, y: wy, k: 1 });
+}
+
+function openSecretWall(tx, ty) {
+  const cx = R.w >> 1, cy = R.h >> 1;
+  const dir = ty === 0 ? 0 : ty === R.h - 1 ? 1 : tx === 0 ? 2 : (tx === R.w - 1 ? 3 : -1);
+  if (dir < 0 || R.d[dir] !== 2) return;
+  R.d[dir] = 1;
+  const nb = Dungeon.rg(M, R.x + D[dir][0], R.y + D[dir][1]);
+  if (nb) nb.d[dir ^ 1] = 1;
+  secretsFound++;
+  S.stats.secrets++;
+  unlockAch(3);
+  checkSoulUnlocks();
+  AudioEngine.sfx('secret');
+  sh = 8;
+  spawnParticles(tx * TS + 8, ty * TS + 8, 20, '#b5a7d4', 25, 85);
+  toast('Passagem secreta revelada!', 'rare');
+}
+
+/* ============================================================================
+   7. ITEM PICKUPS, SYNERGIES & PLAYER ABILITIES
+   ============================================================================ */
+function pickRandomItem(preferPool = null) {
+  const owned = new Set(P.inv);
+  let pool = ITEMS.map((_, i) => i).filter(i => !owned.has(i));
+  if (preferPool) {
+    const sub = pool.filter(i => preferPool.includes(ITEMS[i].rarity));
+    if (sub.length) pool = sub;
+  }
+  if (!pool.length) return -1;
+  // Rarity weighting unless filtered
+  const weights = { common: 10, rare: 6.5, epic: 3.6, legend: 1.5, secret: 0.7 };
+  let total = 0;
+  for (const idx of pool) total += weights[ITEMS[idx].rarity] || 4;
+  let roll = Math.random() * total;
+  for (const idx of pool) {
+    roll -= (weights[ITEMS[idx].rarity] || 4);
+    if (roll <= 0) return idx;
+  }
+  return pk(pool);
+}
+
+function checkSynergies() {
+  const owned = new Set(P.inv);
+  for (const syn of SYNERGIES) {
+    if (P.syns.includes(syn.id)) continue;
+    if (syn.req.every(id => owned.has(id))) {
+      P.syns.push(syn.id);
+      if (!S.synergies[syn.id]) {
+        S.synergies[syn.id] = 1;
+        S.stats.synergies++;
+      }
+      unlockAch(8);
+      AudioEngine.sfx('synergy');
+      toast('SINERGIA: ' + syn.name + ' — ' + syn.desc, 'synergy');
+      spawnParticles(P.x, P.y, 26, '#3ddc97', 30, 95, 0.3, 0.8, 3);
+    }
+  }
+}
+
+function giveItem(id) {
+  if (id < 0) {
+    P.hp = Math.min(P.mh, P.hp + 2);
+    AudioEngine.sfx('heal');
+    addFloat(P.x, P.y - 10, '+2 VIDA', '#3ddc97');
+    toast('Coração Antigo: +2 de vida');
+    return;
+  }
+  const it = ITEMS[id];
+  if (!it) return;
+  it.fn(P);
+  P.inv.push(id);
+  S.codexItems[id] = 1;
+  S.stats.items++;
+  if (P.inv.length >= 5) unlockAch(2);
+  checkSoulUnlocks();
+  checkSynergies();
+
+  const rar = RARITY_INFO[it.rarity] || RARITY_INFO.common;
+  AudioEngine.sfx(it.rarity === 'legend' || it.rarity === 'secret' || it.rarity === 'epic' ? 'rareItem' : 'item');
+  spawnParticles(P.x, P.y, 18, rar.col, 24, 80, 0.25, 0.65);
+  toast(`${it.name} [${rar.label}]: ${it.desc}`, it.rarity === 'legend' ? 'legend' : it.rarity === 'epic' ? 'epic' : it.rarity === 'rare' ? 'rare' : '');
+  saveRunSnapshot();
+}
+
+function calcPlayerDamage() {
+  let d = P.dm;
+  // Penitente passive: up to +50% damage at low HP
+  if (P.soulId === 3) {
+    const missingRatio = clamp(1 - P.hp / Math.max(1, P.mh), 0, 1);
+    d *= 1 + missingRatio * 0.5;
+  }
+  return d;
+}
+
+function calcFireRate() {
+  let ra = P.ra;
+  if (P.soulId === 3) {
+    const missingRatio = clamp(1 - P.hp / Math.max(1, P.mh), 0, 1);
+    ra *= 1 - missingRatio * 0.25;
+  }
+  return Math.max(0.10, ra);
+}
+
+function triggerDash() {
+  if (!run || pz || P.dc > 0 || P.dt > 0) return;
+  P.dt = 0.16;
+  P.dc = P.dcd * (P.soulId === 1 ? 0.65 : 1) * (1 - S.up.cd * 0.10);
+  P.dashHitSet = new Set();
+  AudioEngine.sfx('dash');
+  vib(14);
+  spawnParticles(P.x, P.y, 10, P.col, 20, 65, 0.15, 0.35);
+
+  // Manto Espectral: release shadow bolts
+  if (P.dsh) {
+    const base = Math.atan2(P.dy, P.dx) + Math.PI;
+    for (let i = 0; i < 4; i++) {
+      const a = base + (i - 1.5) * 0.35;
+      B.push({
+        x: P.x, y: P.y, vx: Math.cos(a) * 140, vy: Math.sin(a) * 140,
+        r: 2.5, d: P.dm * 0.85, f: 1, l: 0.65, pc: 1, bn: 0, hm: 0.6,
+        bu: P.bu, ch2: P.ch2, po: P.po, mk: P.syns.includes(5) ? 1 : P.mk,
+        aoe: 0, hit: new Set(), c: '#c77dff'
+      });
+    }
+  }
+  // Selo do Carcereiro: stun nearby enemies on dash
+  if (P.stunDash) {
+    for (const e of E) {
+      if (Math.hypot(e.x - P.x, e.y - P.y) < 46) {
+        e.stun = Math.max(e.stun, 1.1);
+        addFloat(e.x, e.y - 10, 'ATORDOADO', '#f1c40f');
+      }
+    }
+    spawnParticles(P.x, P.y, 14, '#f1c40f', 35, 85);
+  }
+}
+
+function triggerActive() {
+  if (!run || pz || P.ac < 0) return;
+  const act = ACTIVES[P.ac];
+  if (!act || P.ch < act.cost) return;
+  P.ch = 0;
+  AudioEngine.sfx('active');
+  vib(24);
+  sh = 6;
+
+  switch (P.ac) {
+    case 0: { // Núcleo Nova (original preserved + synergy 6!)
+      const big = P.syns.includes(6);
+      for (let i = 0; i < 16; i++) {
+        const a = i * 0.3927;
+        B.push({
+          x: P.x, y: P.y, vx: Math.cos(a) * 135, vy: Math.sin(a) * 135,
+          r: big ? 4 : 3, d: calcPlayerDamage() * (big ? 2.4 : 2), f: 1, l: 0.95,
+          pc: 99, bn: 0, hm: 0, bu: P.bu, ch2: P.ch2, po: P.po, mk: P.mk,
+          aoe: big ? 22 : P.aoe, hit: new Set(), c: '#ffd24a'
+        });
+      }
+      break;
+    }
+    case 1: { // Cálice Profano (original preserved + synergy 7!)
+      P.hp = Math.min(P.mh, P.hp + 3);
+      if (P.syns.includes(7)) P.ar = Math.min(10, P.ar + 1);
+      AudioEngine.sfx('heal');
+      spawnParticles(P.x, P.y, 18, '#e0334c', 25, 70);
+      addFloat(P.x, P.y - 12, '+3 VIDA', '#3ddc97');
+      break;
+    }
+    case 2: { // Pulso Etéreo (Alma)
+      for (let i = B.length - 1; i >= 0; i--) {
+        if (!B[i].f && Math.hypot(B[i].x - P.x, B[i].y - P.y) < 62) {
+          spawnParticles(B[i].x, B[i].y, 3, '#7fd1e8');
+          B.splice(i, 1);
+        }
+      }
+      for (const e of E) {
+        const d = Math.hypot(e.x - P.x, e.y - P.y) || 1;
+        if (d < 68) {
+          const push = (68 - d) * 1.4;
+          if (e.b == null) { e.kx += ((e.x - P.x) / d) * push * 4; e.ky += ((e.y - P.y) / d) * push * 4; }
+          damageEnemy(e, calcPlayerDamage() * 1.4, false);
+        }
+      }
+      spawnParticles(P.x, P.y, 24, '#e8e0f0', 45, 110);
+      break;
+    }
+    case 3: { // Lâmina Oculta (Sombra)
+      const a0 = Math.atan2(P.dy, P.dx);
+      for (let i = 0; i < 5; i++) {
+        const a = a0 + (i - 2) * 0.16;
+        B.push({
+          x: P.x, y: P.y, vx: Math.cos(a) * 195, vy: Math.sin(a) * 195,
+          r: 3, d: calcPlayerDamage() * 1.8, f: 1, l: 0.75, pc: 3, bn: 0, hm: 0,
+          bu: P.bu, ch2: P.ch2, po: P.po, mk: 1, aoe: 0, hit: new Set(), c: '#7fd1e8'
+        });
+      }
+      spawnParticles(P.x, P.y, 16, '#7fd1e8', 35, 95);
+      break;
+    }
+    case 4: { // Erupção Solar (Brasa)
+      for (const e of E) {
+        if (Math.hypot(e.x - P.x, e.y - P.y) < 76) {
+          damageEnemy(e, calcPlayerDamage() * 2.2, true);
+          e.br = Math.max(e.br, 4.0);
+        }
+      }
+      spawnParticles(P.x, P.y, 32, '#ff7a45', 45, 120, 0.25, 0.65, 3);
+      break;
+    }
+    case 5: { // Sacrifício (Penitente)
+      if (P.hp > 1) P.hp -= 1;
+      for (let i = 0; i < 10; i++) {
+        const a = i * 0.6283;
+        B.push({
+          x: P.x, y: P.y, vx: Math.cos(a) * 155, vy: Math.sin(a) * 155,
+          r: 3, d: calcPlayerDamage() * 2.1, f: 1, l: 0.9, pc: 2, bn: 0, hm: 0.8,
+          vamp: 1, bu: P.bu, ch2: P.ch2, po: P.po, mk: 1, aoe: 0, hit: new Set(), c: '#e04f6e'
+        });
+      }
+      spawnParticles(P.x, P.y, 20, '#e04f6e', 30, 90);
+      break;
+    }
+    case 6: { // Julgamento Astral (Oráculo)
+      for (let i = 0; i < 6; i++) {
+        const a = i * 1.0472;
+        B.push({
+          x: P.x, y: P.y, vx: Math.cos(a) * 120, vy: Math.sin(a) * 120,
+          r: 3, d: calcPlayerDamage() * 1.65, f: 1, l: 1.5, pc: 1, bn: 1, hm: 1.8,
+          bu: P.bu, ch2: P.ch2, po: P.po, mk: P.mk, aoe: 0, hit: new Set(), c: '#c084fc'
+        });
+      }
+      spawnParticles(P.x, P.y, 20, '#c084fc', 30, 85);
+      break;
+    }
+    case 7: { // Fenda Temporal (Eco)
+      P.timeSlowT = 3.2;
+      for (const e of E) e.ch2 = Math.max(e.ch2, 3.2);
+      spawnParticles(P.x, P.y, 24, '#3ddc97', 40, 100);
+      addFloat(P.x, P.y - 12, 'TEMPO LENTO', '#3ddc97');
+      break;
+    }
+  }
+}
+
+function firePlayer(dx, dy) {
+  P.shots++;
+  const n = 1 + P.mu;
+  const a0 = Math.atan2(dy, dx);
+  const baseDmg = calcPlayerDamage();
+  const isResonance = (P.soulId === 5 && P.shots % 4 === 0);
+
+  const emitVolley = (angleOffset = 0, dmgScale = 1) => {
+    for (let i = 0; i < n; i++) {
+      const a = a0 + angleOffset + (i - (n - 1) / 2) * 0.19;
+      const critProb = clamp(P.cr + (P.syns.includes(2) ? 0.15 : 0), 0, 0.85);
+      const isCrit = Math.random() < critProb || isResonance;
+      const dmg = baseDmg * dmgScale * (isCrit ? 1.85 : 1) * (isResonance ? 1.25 : 1);
+      const burn = P.bu || (P.soulId === 2 && Math.random() < 0.35);
+      B.push({
+        x: P.x + Math.cos(a) * 4, y: P.y + Math.sin(a) * 4,
+        vx: Math.cos(a) * P.ss, vy: Math.sin(a) * P.ss,
+        r: isResonance ? 3.5 : isCrit ? 3 : 2.3,
+        d: dmg,
+        f: 1,
+        crit: isCrit,
+        l: P.lf,
+        pc: P.pc + (P.syns.includes(0) ? 1 : 0),
+        bn: P.bn,
+        hm: P.hm + (P.syns.includes(2) ? 0.6 : 0),
+        bu: burn ? 1 : 0,
+        ch2: P.ch2,
+        po: P.po,
+        mk: (P.mk || isResonance) ? 1 : 0,
+        aoe: P.aoe,
+        hit: new Set(),
+        c: isResonance ? '#3ddc97' : (P.syns.includes(0) ? '#5eead4' : isCrit ? '#ffd24a' : P.col)
+      });
+    }
+  };
+
+  emitVolley(0, 1);
+  if (P.dbl > 0 && Math.random() < P.dbl) {
+    setTimeout(() => { if (run && !pz) emitVolley(0.05, 0.8); }, 65);
+  }
+  AudioEngine.sfx('shoot');
+}
+
+function hurtPlayer(n) {
+  if (!run || P.iv > 0 || P.dt > 0) return;
+  P.iv = 1.25;
+  roomDamageTaken++;
+  sh = 9;
+  hitStop = 0.04;
+  vib(40);
+  AudioEngine.sfx('hurt');
+  spawnParticles(P.x, P.y, 16, '#e0334c', 25, 85);
+
+  let rem = n;
+  if (P.ar > 0) {
+    const abs = Math.min(P.ar, rem);
+    P.ar -= abs;
+    rem -= abs;
+    addFloat(P.x, P.y - 12, `-${abs} ESCUDO`, '#7fd1e8');
+  }
+  if (rem > 0) {
+    P.hp -= rem;
+    addFloat(P.x, P.y - 10, `-${rem}`, '#ff4d6d');
+  }
+
+  // Brasa passive or Runa de Vingança counter burst
+  if (P.soulId === 2 || P.rev) {
+    for (let i = 0; i < 8; i++) {
+      const a = i * 0.7854;
+      B.push({
+        x: P.x, y: P.y, vx: Math.cos(a) * 140, vy: Math.sin(a) * 140,
+        r: 2.5, d: calcPlayerDamage() * 1.1, f: 1, l: 0.65, pc: 1, bn: 0, hm: 0,
+        bu: P.soulId === 2 ? 1 : 0, ch2: 0, po: 0, mk: 0, aoe: 0, hit: new Set(), c: '#ff7a45'
+      });
+    }
+  }
+
+  if (P.hp <= 0) triggerDeath('Abatido nas profundezas');
+}
+
+/* ============================================================================
+   8. ENEMY SPAWNING, AI, STATUS EFFECTS & BOSS PHASES
+   ============================================================================ */
+function mkEnemy(type, x, y, forceElite = false) {
+  const d = ENEMIES[type] || ENEMIES[0];
+  const floorScale = 1 + 0.28 * (F - 1);
+  const elite = forceElite || (F >= 2 && d.a !== 0 && type !== 6 && Math.random() < (0.08 + F * 0.04));
+  const em = elite ? pk(ELITE_MODS) : null;
+  const maxHp = d.h * floorScale * (em ? em.hpMul : 1);
+  return {
+    t: type, x, y, hp: maxHp, mh: maxHp,
+    s: 0, tm: rnd(0.4, 1.3), fl: 0,
+    br: 0, ch2: 0, po: 0, mk: 0, stun: 0,
+    z: 0.65, r: (d.z || 12) * 0.42,
+    vx: 0, vy: 0, kx: 0, ky: 0, w: 0, flip: false,
+    elite: em, aimA: 0, aimOn: false
+  };
+}
+
+function mkBoss(floorNum) {
+  const bIdx = (floorNum - 1) % 3;
+  const bd = BOSSES[bIdx];
+  const loopScale = 1 + Math.floor((floorNum - 1) / 3) * 0.65;
+  const cx = (R.w * TS) / 2, cy = (R.h * TS) / 2 - 22;
+  return {
+    b: bIdx,
+    x: cx, y: cy,
+    hp: bd.h * loopScale, mh: bd.h * loopScale,
+    s: 0, tm: 1.4, fl: 0,
+    br: 0, ch2: 0, po: 0, mk: 0, stun: 0,
+    z: 0.9, r: 12,
+    vx: 0, vy: 0, kx: 0, ky: 0, w: 0, flip: false,
+    ph: 0, a: 'r', sa: 0, sc: 0, aimA: 0, aimOn: false
+  };
+}
+
+function eb(x, y, a, spd, col = '#ff5a5a', r = 2.5, dmg = 1) {
+  if (B.length >= 440) return;
+  const slow = (P.slowB ? 0.85 : 1) * (P.timeSlowT > 0 ? 0.45 : 1);
+  B.push({
+    x, y, vx: Math.cos(a) * spd * slow, vy: Math.sin(a) * spd * slow,
+    r, d: dmg, f: 0, l: 4.5, c: col
+  });
+}
+
+function mvEntity(e, vx, vy, dt, fly) {
+  const spdMul = (e.ch2 > 0 ? 0.58 : 1) * (P.timeSlowT > 0 ? 0.45 : 1);
+  const nx = e.x + (vx * spdMul + e.kx) * dt;
+  const ny = e.y + (vy * spdMul + e.ky) * dt;
+  e.kx *= Math.pow(0.08, dt);
+  e.ky *= Math.pow(0.08, dt);
+  if (Math.abs(vx) > 2) e.flip = vx < 0;
+  if (fly) {
+    e.x = clamp(nx, 14, R.w * TS - 14);
+    e.y = clamp(ny, 14, R.h * TS - 14);
+    return;
+  }
+  if (!bl(nx, e.y, e.r, false, false)) e.x = nx;
+  if (!bl(e.x, ny, e.r, false, false)) e.y = ny;
+}
+
+function damageEnemy(e, rawDmg, isCrit = false, hitAngle = null) {
+  if (!e || e.z > 0) return;
+  // Bone Shielder blocks frontal attacks if not piercing/crit/AoE!
+  if (e.b == null && ENEMIES[e.t]?.shield && hitAngle != null && !isCrit) {
+    const facing = e.flip ? Math.PI : 0;
+    const diff = Math.abs(((hitAngle - Math.PI - facing + 9.4248) % 6.2832) - 3.1416);
+    if (diff < 1.05) {
+      AudioEngine.sfx('shield');
+      spawnParticles(e.x + (e.flip ? -6 : 6), e.y, 4, '#94a3b8', 20, 50);
+      addFloat(e.x, e.y - 9, 'BLOQ', '#94a3b8');
+      return;
+    }
+  }
+  const dmg = rawDmg * (e.mk > 0 ? 1.3 : 1);
+  e.hp -= dmg;
+  e.fl = 0.11;
+  if (isCrit) {
+    AudioEngine.sfx('crit');
+    hitStop = Math.max(hitStop, 0.024);
+    sh = Math.max(sh, 3);
+    addFloat(e.x + rnd(-4, 4), e.y - 10, `CRIT -${Math.ceil(dmg)}!`, '#ffd24a', -28, 0.85);
+    if (P.syns.includes(3) && Math.random() < 0.22 && P.hp < P.mh) {
+      P.hp = Math.min(P.mh, P.hp + 1);
+      addFloat(P.x, P.y - 12, '+1 SANGUE', '#ff5e7e');
+    }
+  } else {
+    AudioEngine.sfx('hit');
+    addFloat(e.x + rnd(-3, 3), e.y - 8, `-${Math.ceil(dmg)}`, e.mk > 0 ? '#e084ff' : '#fff', -20, 0.55);
+  }
+  if (hitAngle != null && e.b == null && (!e.elite || e.elite.id !== 'ferreo')) {
+    e.kx += Math.cos(hitAngle) * 52;
+    e.ky += Math.sin(hitAngle) * 52;
+  }
+}
+
+function updateEnemy(e, dt) {
+  if (e.z > 0) { e.z -= dt; return; }
+  e.fl -= dt;
+  e.w = 0;
+
+  // Status ticks
+  if (e.br > 0) {
+    e.br -= dt;
+    const burnDps = (1.3 + P.dm * 0.35) * (P.syns.includes(0) ? 1.35 : 1);
+    e.hp -= burnDps * dt;
+    if (Math.random() < dt * 8) spawnParticles(e.x, e.y - 2, 1, P.syns.includes(0) ? '#5eead4' : '#ff7a45', 8, 22, 0.15, 0.3);
+  }
+  if (e.po > 0) {
+    e.po -= dt;
+    e.hp -= (1.1 + P.dm * 0.25) * dt;
+    if (Math.random() < dt * 6) spawnParticles(e.x, e.y - 2, 1, '#3ddc97', 8, 20, 0.15, 0.3);
+  }
+  if (e.br > 0 && e.po > 0 && P.syns.includes(4)) {
+    // Elemental combo shock
+    e.br = 0; e.po = 0;
+    e.hp -= P.dm * 2.2;
+    spawnParticles(e.x, e.y, 16, '#ffd24a', 30, 85);
+    addFloat(e.x, e.y - 12, 'CHOQUE!', '#ffd24a');
+    AudioEngine.sfx('explosion');
+  }
+  if (e.ch2 > 0) e.ch2 -= dt;
+  if (e.mk > 0) e.mk -= dt;
+  if (e.stun > 0) { e.stun -= dt; return; }
+
+  e.tm -= dt * (e.ch2 > 0 ? 0.6 : 1) * (P.timeSlowT > 0 ? 0.45 : 1);
+  const dx = P.x - e.x, dy = P.y - e.y, di = Math.hypot(dx, dy) || 1;
+  const ux = dx / di, uy = dy / di;
+
+  if (e.b != null) return updateBoss(e, dt, dx, dy, di, ux, uy);
+
+  const d = ENEMIES[e.t];
+  const spd = d.s * (1 + 0.08 * (F - 1)) * (e.elite ? e.elite.spdMul : 1);
+
+  switch (d.a) {
+    case 0: // Bat / Mini slime weave chase
+    case 5: // Large slime chase
+      mvEntity(e, ux * spd + Math.sin(tm * 3 + e.x) * 12, uy * spd + Math.cos(tm * 3 + e.y) * 12, dt, d.fly);
+      break;
+
+    case 1: // Cultist strafe + shoot
+      if (e.s === 0) {
+        const k = di > 92 ? 1 : di < 56 ? -1 : 0;
+        mvEntity(e, (ux * k + uy * 0.65) * spd, (uy * k - ux * 0.65) * spd, dt, false);
+        if (e.tm <= 0) { e.s = 1; e.tm = 0.45; }
+      } else {
+        e.w = 1;
+        if (e.tm <= 0) {
+          const base = Math.atan2(dy, dx);
+          if (e.elite?.id === 'sombrio') {
+            eb(e.x, e.y, base - 0.16, 78); eb(e.x, e.y, base + 0.16, 78);
+          } else eb(e.x, e.y, base, 78);
+          e.s = 0; e.tm = rnd(1.0, 1.9);
+        }
+      }
+      break;
+
+    case 2: // Horned Brute charger
+      if (e.s === 0) {
+        mvEntity(e, ux * spd * 0.62, uy * spd * 0.62, dt, false);
+        if (e.tm <= 0) { e.s = 1; e.tm = 0.58; e.aimA = Math.atan2(dy, dx); e.aimOn = true; }
+      } else if (e.s === 1) {
+        e.w = 1;
+        if (e.tm <= 0) {
+          e.aimOn = false; e.s = 2; e.tm = 0.62;
+          e.vx = Math.cos(e.aimA) * 155; e.vy = Math.sin(e.aimA) * 155;
+        }
+      } else if (e.s === 2) {
+        const ox = e.x, oy = e.y;
+        mvEntity(e, e.vx, e.vy, dt, false);
+        if ((e.x === ox && e.y === oy) || e.tm <= 0) {
+          e.s = 3; e.tm = 0.85; sh = Math.max(sh, 4);
+          spawnParticles(e.x, e.y, 8, '#e67e22', 20, 55);
+        }
+      } else if (e.tm <= 0) { e.s = 0; e.tm = rnd(1.0, 1.8); }
+      break;
+
+    case 3: // Phantom flying through walls & chasms
+      mvEntity(e, ux * spd + Math.sin(tm * 4 + e.y) * 24, uy * spd + Math.cos(tm * 4 + e.x) * 24, dt, true);
+      break;
+
+    case 4: // Sentinel Eye radial burst
+      if (e.s === 0) {
+        if (e.tm <= 0) { e.s = 1; e.tm = 0.65; }
+      } else {
+        e.w = 1;
+        if (e.tm <= 0) {
+          for (let i = 0; i < 8; i++) eb(e.x, e.y, i * 0.7854 + tm, 68, '#3ddc97');
+          e.s = 0; e.tm = rnd(1.9, 2.8);
+        }
+      }
+      break;
+
+    case 6: // Shadow Weaver: teleports + 3-orb spread
+      if (e.s === 0) {
+        mvEntity(e, ux * spd * 0.5, uy * spd * 0.5, dt, false);
+        if (e.tm <= 0) { e.s = 1; e.tm = 0.5; }
+      } else if (e.s === 1) {
+        e.w = 1;
+        if (e.tm <= 0) {
+          const base = Math.atan2(dy, dx);
+          for (let i = -1; i <= 1; i++) eb(e.x, e.y, base + i * 0.24, 82, '#c084fc');
+          // Blink to safe nearby floor tile
+          for (let k = 0; k < 12; k++) {
+            const tx = ri(2, R.w - 3), ty = ri(2, R.h - 3);
+            if (R.g[ty * R.w + tx] === 0 && Math.hypot(tx * 16 + 8 - P.x, ty * 16 + 8 - P.y) > 48) {
+              spawnParticles(e.x, e.y, 8, '#a855f7');
+              e.x = tx * 16 + 8; e.y = ty * 16 + 8;
+              spawnParticles(e.x, e.y, 8, '#a855f7');
+              break;
+            }
+          }
+          e.s = 0; e.tm = rnd(1.4, 2.2);
+        }
+      }
+      break;
+
+    case 7: // Bone Shielder: steady advance + short lunge
+      mvEntity(e, ux * spd, uy * spd, dt, false);
+      if (e.tm <= 0) {
+        e.tm = 1.6;
+        if (di < 85) eb(e.x, e.y, Math.atan2(dy, dx), 72, '#cbd5e1');
+      }
+      break;
+
+    case 8: // Summoner: retreats & spawns Vultos
+      mvEntity(e, di < 95 ? -ux * spd : ux * spd * 0.4, di < 95 ? -uy * spd : uy * spd * 0.4, dt, false);
+      if (e.s === 0 && e.tm <= 0) { e.s = 1; e.tm = 0.85; }
+      else if (e.s === 1) {
+        e.w = 1;
+        if (e.tm <= 0) {
+          if (E.length < 11) {
+            E.push(mkEnemy(0, clamp(e.x + ri(-14, 14), 24, R.w * 16 - 24), clamp(e.y + ri(-14, 14), 24, R.h * 16 - 24)));
+            spawnParticles(e.x, e.y, 10, '#d946ef');
+          }
+          e.s = 0; e.tm = rnd(2.6, 3.6);
+        }
+      }
+      break;
+
+    case 9: // Crimson Bomber: fast chase, explodes near player
+      mvEntity(e, ux * spd, uy * spd, dt, false);
+      if (di < 18) { e.hp = 0; e.exploded = true; }
+      break;
+
+    case 10: // Spectral Sniper: keeps distance, telegraphs laser line, shoots fast bolt
+      if (e.s === 0) {
+        mvEntity(e, di < 90 ? -ux * spd : ux * spd * 0.5, di < 90 ? -uy * spd : uy * spd * 0.5, dt, false);
+        if (e.tm <= 0) { e.s = 1; e.tm = 0.85; e.aimA = Math.atan2(dy, dx); e.aimOn = true; }
+      } else {
+        e.w = 1;
+        if (e.tm <= 0) {
+          e.aimOn = false;
+          eb(e.x, e.y, e.aimA, 155, '#38bdf8', 2.8);
+          e.s = 0; e.tm = rnd(1.5, 2.3);
+        }
+      }
+      break;
+  }
+
+  // Elite fire trail
+  if (e.elite?.id === 'fogo' && Math.random() < dt * 4) {
+    spawnParticles(e.x, e.y, 2, '#ff6b35', 5, 16);
+  }
+
+  if (di < e.r + 5) hurtPlayer(1);
+}
+
+function updateBoss(e, dt, dx, dy, di, ux, uy) {
+  const ph = e.hp > e.mh * 0.62 ? 0 : e.hp > e.mh * 0.28 ? 1 : 2;
+  const k = 1 + e.b * 0.22 + ph * 0.22;
+  if (ph > e.ph) {
+    e.ph = ph; e.s = 0; e.tm = 1.1; e.aimOn = false;
+    sh = 12; hitStop = 0.05;
+    AudioEngine.playStinger('phase');
+    spawnParticles(e.x, e.y, 32, '#fff', 30, 110);
+    toast(`${BOSSES[e.b].name} — Fase ${ph + 1}!`, 'legend');
+  }
+
+  if (e.s === 0) {
+    mvEntity(e, ux * 22 * k, uy * 22 * k, dt, e.b === 1);
+    if (e.tm <= 0) {
+      e.s = 1;
+      e.tm = 0.52;
+      const pools = [
+        [['r','f','c'], ['r','f','c','sl'], ['r','s','c','m']],
+        [['r','f','bm'], ['r','s','bm'], ['s','bm','f','m']],
+        [['r','rf','f'], ['s','rf','c'], ['s','rf','bm','m']]
+      ];
+      e.a = pk(pools[e.b][ph]);
+      if (e.a === 'bm' || e.a === 'c') { e.aimA = Math.atan2(dy, dx); e.aimOn = true; }
+    }
+  } else if (e.s === 1) {
+    e.w = 1;
+    if (e.tm <= 0) {
+      e.aimOn = false;
+      const a = e.a, an = Math.atan2(dy, dx);
+      e.s = 0; e.tm = 1.35 / k;
+      if (a === 'r') {
+        const n = 10 + e.b * 3 + ph * 3;
+        for (let i = 0; i < n; i++) eb(e.x, e.y, i / n * 6.2832 + tm, 62 * k, BOSSES[e.b].c);
+      } else if (a === 'f') {
+        const n = 5 + e.b + ph * 2;
+        for (let i = 0; i < n; i++) eb(e.x, e.y, an + (i - (n - 1) / 2) * 0.22, 88 * k, '#ff7a45');
+      } else if (a === 's') {
+        e.s = 2; e.sa = 2.1; e.sc = 0; e.tm = 0;
+      } else if (a === 'c') {
+        e.s = 3; e.tm = 0.85; e.vx = Math.cos(e.aimA) * 145 * k; e.vy = Math.sin(e.aimA) * 145 * k;
+      } else if (a === 'sl') {
+        // Warden chain slam ring + cardinal spikes
+        for (let i = 0; i < 12; i++) eb(e.x, e.y, i * 0.5236, 95 * k, '#ffd24a', 3);
+      } else if (a === 'bm') {
+        // Eye laser sniper triple sweep
+        for (let i = -1; i <= 1; i++) eb(e.x, e.y, e.aimA + i * 0.15, 165 * k, '#e879f9', 3);
+      } else if (a === 'rf') {
+        // Abyss Void Rifts telegraphed under player & arena
+        for (let i = 0; i < 3 + ph; i++) {
+          const rx = i === 0 ? P.x : clamp(P.x + ri(-64, 64), 24, R.w * 16 - 24);
+          const ry = i === 0 ? P.y : clamp(P.y + ri(-54, 54), 24, R.h * 16 - 24);
+          HAZ.push({ t: 'rift', x: rx, y: ry, r: 18, tm: 0.95, maxTm: 0.95 });
+        }
+      } else if (a === 'm') {
+        if (E.length < 6) {
+          for (let i = 0; i < 2; i++) E.push(mkEnemy(e.b === 0 ? 0 : e.b === 1 ? 3 : 7, e.x + (i ? 20 : -20), e.y));
+        }
+      }
+    }
+  } else if (e.s === 2) {
+    e.sa -= dt;
+    if (e.tm <= 0) {
+      e.tm = 0.075; e.sc += 0.52;
+      eb(e.x, e.y, e.sc, 64 * k, BOSSES[e.b].eye);
+      eb(e.x, e.y, e.sc + Math.PI, 64 * k, BOSSES[e.b].eye);
+    }
+    if (e.sa <= 0) { e.s = 0; e.tm = 1.1; }
+  } else {
+    const ox = e.x, oy = e.y;
+    mvEntity(e, e.vx, e.vy, dt, e.b === 1);
+    if (e.tm <= 0 || (e.x === ox && e.y === oy)) {
+      e.s = 0; e.tm = 0.95; sh = Math.max(sh, 5);
+      spawnParticles(e.x, e.y, 12, BOSSES[e.b].c);
+    }
+  }
+
+  if (di < e.r + 5) hurtPlayer(1);
+}
+
+function killEnemy(e) {
+  const idx = E.indexOf(e);
+  if (idx >= 0) E.splice(idx, 1);
+  const isBoss = e.b != null;
+  spawnParticles(e.x, e.y, isBoss ? 48 : 12, isBoss ? BOSSES[e.b].c : ENEMIES[e.t].c, 22, 95);
+  addDecal(e.x, e.y, isBoss ? '#3b1525' : '#241432', isBoss ? 9 : 4);
+  AudioEngine.sfx(isBoss ? 'bossRoar' : 'kill');
+  kills++;
+  S.stats.kills++;
+  unlockAch(0);
+
+  // Bomber AoE explosion damages both player and enemies!
+  if (e.t === 10 && e.exploded) {
+    AudioEngine.sfx('explosion');
+    sh = Math.max(sh, 7);
+    spawnParticles(e.x, e.y, 24, '#ff5a5a', 35, 110, 0.25, 0.6, 3);
+    if (Math.hypot(P.x - e.x, P.y - e.y) < 30) hurtPlayer(1);
+    for (const o of [...E]) {
+      if (Math.hypot(o.x - e.x, o.y - e.y) < 36) damageEnemy(o, 6, false);
+    }
+  }
+
+  // Soul gain (affected by Fortuna upgrade + Coroa Rachada)
+  const ftBonus = 1 + S.up.ft * 0.10;
+  const soulGain = Math.round((isBoss ? 12 : (e.elite ? 3 : 1)) * P.sm * ftBonus);
+  P.so += soulGain;
+
+  // Vampiric heal
+  if (P.vm && Math.random() < P.vm && P.hp < P.mh) {
+    P.hp++;
+    addFloat(P.x, P.y - 10, '+1 VIDA', '#e0334c');
+  }
+
+  // Active charge on kills (every 5 kills grants +1 charge)
+  P.killChargeCtr = (P.killChargeCtr || 0) + 1;
+  if (P.killChargeCtr >= 5) {
+    P.killChargeCtr = 0;
+    P.ch = Math.min(9, P.ch + 1);
+  }
+
+  // Pickups drop
+  const luck = (P.soulId === 0 ? 0.10 : 0) + P.lk;
+  if (e.elite) {
+    R.pk.push({ x: e.x - 5, y: e.y, k: 0 });
+    R.pk.push({ x: e.x + 5, y: e.y, k: Math.random() < 0.5 ? 1 : 0 });
+  } else if (Math.random() < 0.24 + luck) {
+    R.pk.push({ x: e.x, y: e.y, k: 0 });
+  } else if (Math.random() < 0.08 + luck * 0.5) {
+    R.pk.push({ x: e.x, y: e.y, k: 1 });
+  }
+
+  // Splitter spawns 2 mini-slimes
+  if (!isBoss && e.t === 5) {
+    for (let j = 0; j < 2; j++) {
+      E.push(mkEnemy(6, clamp(e.x + (j ? 8 : -8), 24, R.w * 16 - 24), e.y));
+    }
+  }
+
+  // Boss defeat rewards
+  if (isBoss) {
+    B = B.filter(b => b.f);
+    HAZ = [];
+    sh = 16;
+    S.stats.bosses++;
+    S.bossKills[e.b] = (S.bossKills[e.b] || 0) + 1;
+    if (roomDamageTaken === 0) unlockAch(10);
+    if (e.b === 0) {
+      unlockAch(1);
+      if (!S.u[1]) { S.u[1] = 1; toast('Sombra desbloqueada!', 'epic'); }
+    } else if (e.b === 1) {
+      unlockAch(5);
+      if (!S.u[5]) { S.u[5] = 1; toast('Eco do Vazio desbloqueado!', 'epic'); }
+    }
+    S.b = Math.max(S.b, F);
+    toast(BOSSES[e.b].defeat, 'lore');
+    saveState();
+  }
+}
+
+function clearRoom() {
+  R.cl = 1;
+  if (R.t === 'd' && R.challengeState === 1) {
+    if (R.challengeWave < 2) {
+      // Spawn Wave 2 of challenge!
+      R.challengeWave = 2;
+      R.cl = 0;
+      toast('Desafio: Onda Final!', 'rare');
+      spawnWave(R, true);
+      return;
+    } else {
+      R.challengeState = 2;
+      unlockAch(9);
+      R.it.push({ x: (R.w * TS) / 2, y: (R.h * TS) / 2, i: pickRandomItem(['rare', 'epic', 'legend']), p: 0 });
+      toast('Desafio concluído!', 'legend');
+    }
+  }
+
+  AudioEngine.setMood('explore');
+  AudioEngine.sfx('clear');
+  P.ch = Math.min(9, P.ch + (R.t === 'b' ? 3 : 1));
+
+  if (R.t === 'b') {
+    if (F === 3 && !endlessMode) {
+      winT = 2.0;
+    } else {
+      R.td = 1;
+      R.it.push({ x: (R.w * TS) / 2 - 36, y: (R.h * TS) / 2, i: pickRandomItem(['rare', 'epic', 'legend', 'secret']), p: 0 });
+    }
+  } else if (R.t === 'c' && Math.random() < 0.55) {
+    R.pk.push({ x: (R.w * TS) / 2, y: (R.h * TS) / 2, k: Math.random() < 0.32 ? 1 : 0 });
+  }
+  saveRunSnapshot();
+}
+
+function spawnWave(r, tough = false) {
+  const count = tough ? Math.min(7, 3 + F) : Math.min(8, ri(2, 3) + F);
+  const maxType = Math.min(ENEMIES.length - 1, 3 + F * 2);
+  const avail = [];
+  for (let t = 0; t <= maxType; t++) if (t !== 6) avail.push(t);
+  for (let n = 0; n < count; n++) {
+    let x, y, tries = 0;
+    do {
+      x = ri(2, r.w - 3) * TS + 8;
+      y = ri(2, r.h - 3) * TS + 8;
+      tries++;
+    } while (tries < 45 && (r.g[Math.floor(y / TS) * r.w + Math.floor(x / TS)] !== 0 || Math.hypot(x - P.x, y - P.y) < 68));
+    E.push(mkEnemy(pk(avail), x, y, tough && n === 0));
+  }
+}
+
+function spawnRoomContent(r) {
+  const cx = (r.w * TS) / 2, cy = (r.h * TS) / 2;
+  if (r.t === 'c') {
+    spawnWave(r, false);
+  } else if (r.t === 'b') {
+    const boss = mkBoss(F);
+    E.push(boss);
+    bossBannerObj = BOSSES[boss.b];
+    bossBannerT = 2.6;
+    AudioEngine.sfx('bossRoar');
+  } else if (r.t === 't') {
+    r.it.push({ x: cx, y: cy, i: pickRandomItem(['common', 'rare', 'epic', 'legend']), p: 0 });
+  } else if (r.t === 'x') {
+    r.it.push({ x: cx, y: cy, i: pickRandomItem(['secret', 'legend', 'epic']), p: 0 });
+    r.pk.push({ x: cx - 22, y: cy - 22, k: 0 }, { x: cx + 22, y: cy - 22, k: 0 }, { x: cx, y: cy + 26, k: 1 });
+  } else if (r.t === 'h') {
+    r.it.push(
+      { x: cx - 34, y: cy + 6, i: -1, p: 3 },
+      { x: cx,      y: cy + 6, i: pickRandomItem(), p: 8 },
+      { x: cx + 34, y: cy + 6, i: pickRandomItem(['rare', 'epic']), p: 12 }
+    );
+  }
+}
+
+function enterRoom(r, px, py) {
+  R = r;
+  E = r.en;
+  B = [];
+  HAZ = [];
+  roomDamageTaken = 0;
+  P.x = px; P.y = py;
+  P.sx = px; P.sy = py;
+  P.dt = 0;
+  roomFade = 0.22;
+  if (!r.v) {
+    r.v = 1;
+    spawnRoomContent(r);
+  }
+  if (r.t === 'b' && !r.cl) AudioEngine.setMood('boss');
+  else if (!r.cl && E.length > 0) AudioEngine.setMood('combat');
+  else AudioEngine.setMood('explore');
+  camX = (R.w * TS) / 2;
+  camY = (R.h * TS) / 2;
+  saveRunSnapshot();
+}
+
+function nextFloor() {
+  M = Dungeon.genFloor(F);
+  const start = M['3,3'];
+  if (P.arRegen) P.ar = Math.min(10, P.ar + 1);
+  if (P.crownRegen) P.hp = Math.min(P.mh, P.hp + 1);
+  enterRoom(start, (start.w * TS) / 2, (start.h * TS) / 2);
+  const th = FLOOR_THEMES[Math.min(FLOOR_THEMES.length - 1, F - 1)];
+  toast(`Andar ${F}${endlessMode ? ' (Sem-Fim)' : '/3'} · ${th.name}`, 'rare');
+}
+
+function interactNearest() {
+  if (!run || pz || !nearInteract) return;
+  const pr = nearInteract;
+  if (pr.k === 'monolith' || pr.k === 'lore_shrine') {
+    if (!pr.used) {
+      pr.used = 1;
+      if (pr.k === 'lore_shrine') P.ch = Math.min(9, P.ch + 2);
+    }
+    discoverLore(pr.loreId ?? ri(0, LORE.length - 1));
+  } else if (pr.k === 'fountain') {
+    if (pr.used) return toast('A fonte já se esgotou.');
+    pr.used = 1;
+    P.hp = Math.min(P.mh, P.hp + 2);
+    P.ch = Math.min(9, P.ch + 2);
+    AudioEngine.sfx('heal');
+    spawnParticles(pr.x, pr.y, 18, '#5eead4', 20, 65);
+    addFloat(P.x, P.y - 12, '+2 VIDA', '#5eead4');
+    toast('Águas etéreas restauram sua alma!');
+  } else if (pr.k === 'challenge') {
+    if (pr.used) return;
+    pr.used = 1;
+    R.cl = 0; R.challengeState = 1; R.challengeWave = 1;
+    AudioEngine.setMood('combat');
+    AudioEngine.sfx('bossRoar');
+    spawnWave(R, true);
+    toast('Desafio iniciado! Sobreviva às 2 ondas!', 'epic');
+  } else if (pr.k === 'altar_blood') {
+    if (pr.used) return toast('O altar permanece silencioso.');
+    if (P.hp <= 2) return toast('Vida insuficiente para o sacrifício.');
+    pr.used = 1;
+    P.hp -= 2;
+    AudioEngine.sfx('hurt');
+    spawnParticles(pr.x, pr.y, 20, '#c0392b');
+    R.it.push({ x: pr.x, y: pr.y + 18, i: pickRandomItem(['rare', 'epic', 'legend']), p: 0 });
+    toast('O altar aceitou seu sangue!', 'epic');
+  } else if (pr.k === 'altar_ash') {
+    if (pr.used) return toast('As cinzas esfriaram.');
+    if (P.co < 5) return toast('Requer $5 moedas.');
+    pr.used = 1;
+    P.co -= 5;
+    AudioEngine.sfx('item');
+    if (Math.random() < 0.7) {
+      P.dm += 0.75; P.hp = Math.min(P.mh, P.hp + 2);
+      toast('Bênção das Cinzas: +Dano e +2 Vida!', 'rare');
+    } else {
+      R.it.push({ x: pr.x, y: pr.y + 18, i: pickRandomItem(['common', 'rare']), p: 0 });
+      toast('Uma relíquia surgiu das cinzas!', 'rare');
+    }
+  } else if (pr.k === 'mirror') {
+    if (pr.used) return toast('O espelho partiu-se em silêncio.');
+    pr.used = 1;
+    for (const k in M) M[k].revealed = 1;
+    AudioEngine.sfx('secret');
+    toast('O Espelho revelou todo este andar!', 'rare');
+  } else if (pr.k === 'reroll') {
+    if (P.co < 3) return toast('Requer $3 moedas.');
+    P.co -= 3;
+    pr.used++;
+    AudioEngine.sfx('item');
+    for (const o of R.it) {
+      if (o.i >= 0) o.i = pickRandomItem();
+    }
+    toast('Os pedestais foram transmutados!');
+  }
+  saveRunSnapshot();
+}
+
+function updateGame(dt) {
+  tm += dt;
+  runTime += dt;
+  S.stats.playtime += dt;
+  if (roomFade > 0) roomFade = Math.max(0, roomFade - dt);
+  if (bossBannerT > 0) bossBannerT = Math.max(0, bossBannerT - dt);
+  if (hitStop > 0) { hitStop -= dt; return; }
+
+  sh = Math.max(0, sh - dt * 28);
+  P.iv -= dt;
+  P.dc -= dt;
+  P.cd -= dt;
+  if (P.timeSlowT > 0) P.timeSlowT -= dt;
+
+  // Particles & Floating Texts
+  for (let i = PT.length - 1; i >= 0; i--) {
+    const p = PT[i];
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.vx *= Math.pow(0.05, dt); p.vy *= Math.pow(0.05, dt);
+    if ((p.l -= dt) <= 0) { PT[i] = PT[PT.length - 1]; PT.pop(); }
+  }
+  for (let i = FT.length - 1; i >= 0; i--) {
+    const f = FT[i];
+    f.y += f.vy * dt; f.vy *= 0.92;
+    if ((f.l -= dt) <= 0) { FT[i] = FT[FT.length - 1]; FT.pop(); }
+  }
+
+  // Hazards (telegraphed Void Rifts)
+  for (let i = HAZ.length - 1; i >= 0; i--) {
+    const hz = HAZ[i];
+    hz.tm -= dt;
+    if (hz.tm <= 0) {
+      AudioEngine.sfx('explosion');
+      sh = Math.max(sh, 6);
+      spawnParticles(hz.x, hz.y, 18, '#7c3aed', 25, 85, 0.25, 0.55, 3);
+      if (Math.hypot(P.x - hz.x, P.y - hz.y) < hz.r) hurtPlayer(1);
+      HAZ.splice(i, 1);
+    }
+  }
+
+  // Player movement
+  const [mx, my] = Input.getMove();
+  const [ax, ay] = Input.getAim();
+  const sprint = Input.isSprinting() ? 1.25 : 1;
+  const spd = P.sp * (1 + S.up.sp * 0.05) * sprint;
+  if (mx || my) { P.dx = mx; P.dy = my; P.flip = mx < -0.1 ? true : mx > 0.1 ? false : P.flip; }
+  if (ax || ay) { P.aimX = ax; P.aimY = ay; } else { P.aimX = P.dx; P.aimY = P.dy; }
+
+  const movePlayer = (dx, dy, dashing) => {
+    const fly = Boolean(P.fl || dashing);
+    if (!bl(P.x + dx, P.y, 4.6, fly, false)) P.x += dx;
+    if (!bl(P.x, P.y + dy, 4.6, fly, false)) P.y += dy;
+    // Dash smashes urns & hurts enemies for Sombra
+    if (dashing) {
+      const tx = Math.floor(P.x / TS), ty = Math.floor(P.y / TS);
+      if (T(tx, ty) === 7) smashUrn(tx, ty);
+      if (P.soulId === 1) {
+        for (const e of E) {
+          if (!P.dashHitSet.has(e) && Math.hypot(e.x - P.x, e.y - P.y) < e.r + 7) {
+            P.dashHitSet.add(e);
+            damageEnemy(e, calcPlayerDamage() * 1.1, false);
+          }
+        }
+      }
+      if (Math.random() < 0.75 && PT.length < 280) {
+        PT.push({ x: P.x, y: P.y, vx: 0, vy: 0, l: 0.16, ml: 0.16, c: P.col, sz: 4 });
+      }
+    }
+  };
+
+  if (P.dt > 0) {
+    P.dt -= dt;
+    movePlayer(P.dx * 215 * dt, P.dy * 215 * dt, true);
+  } else {
+    movePlayer(mx * spd * dt, my * spd * dt, false);
+    const curT = T(Math.floor(P.x / TS), Math.floor(P.y / TS));
+    if (curT === 0) { P.sx = P.x; P.sy = P.y; }
+    else if (curT === 5 && !P.fl) {
+      // Fell into chasm right as dash ended -> hurt & snap back safely
+      hurtPlayer(1);
+      P.x = P.sx; P.y = P.sy;
+    } else if (curT === 6 && !P.fl && spikesActive()) {
+      hurtPlayer(1);
+    }
+  }
+
+  // Firing
+  if ((ax || ay) && P.cd <= 0) {
+    P.cd = calcFireRate();
+    firePlayer(ax, ay);
+  }
+
+  // Projectiles
+  for (let i = B.length - 1; i >= 0; i--) {
+    const b = B[i];
+    if (b.f && b.hm > 0 && E.length) {
+      let target = null, bestD = 105;
+      for (const e of E) {
+        if (e.z > 0) continue;
+        const d = Math.hypot(e.x - b.x, e.y - b.y);
+        if (d < bestD) { bestD = d; target = e; }
+      }
+      if (target) {
+        const s = Math.hypot(b.vx, b.vy), a = Math.atan2(b.vy, b.vx);
+        const diff = ((Math.atan2(target.y - b.y, target.x - b.x) - a + 9.4248) % 6.2832) - 3.1416;
+        const maxTurn = dt * 5.2 * b.hm;
+        const na = a + clamp(diff, -maxTurn, maxTurn);
+        b.vx = Math.cos(na) * s; b.vy = Math.sin(na) * s;
+      }
+    }
+
+    b.x += b.vx * dt; b.y += b.vy * dt; b.l -= dt;
+    const tx = Math.floor(b.x / TS), ty = Math.floor(b.y / TS), tl = T(tx, ty);
+
+    if (tl === 1 || tl === 3 || tl === 4 || tl === 7) {
+      if (tl === 4 && b.f) openSecretWall(tx, ty);
+      if (tl === 7 && b.f) smashUrn(tx, ty);
+      if (b.f && b.bn > 0 && tl !== 7) {
+        b.bn--;
+        if (P.syns.includes(1)) b.d *= 1.25;
+        b.x -= b.vx * dt; b.y -= b.vy * dt;
+        if (sol(b.x + b.vx * dt, b.y, true, true)) b.vx *= -1;
+        if (sol(b.x, b.y + b.vy * dt, true, true)) b.vy *= -1;
+      } else {
+        b.l = 0;
+        spawnParticles(b.x, b.y, 3, b.c, 10, 35, 0.1, 0.25);
+      }
+    } else if (b.f) {
+      const hitAngle = Math.atan2(b.vy, b.vx);
+      for (const e of E) {
+        if (e.z > 0 || b.hit.has(e)) continue;
+        if (Math.hypot(b.x - e.x, b.y - e.y) < e.r + b.r) {
+          b.hit.add(e);
+          damageEnemy(e, b.d, b.crit, hitAngle);
+          if (b.bu) e.br = Math.max(e.br, 2.8);
+          if (b.ch2) e.ch2 = Math.max(e.ch2, 2.8);
+          if (b.po) e.po = Math.max(e.po, 3.2);
+          if (b.mk) e.mk = Math.max(e.mk, 4.0);
+          if (b.vamp && e.hp <= 0 && P.hp < P.mh) P.hp = Math.min(P.mh, P.hp + 1);
+          spawnParticles(b.x, b.y, 4, '#fff', 15, 45, 0.1, 0.25);
+
+          // AoE splash
+          if (b.aoe > 0) {
+            spawnParticles(b.x, b.y, 10, '#ff7a45', 25, 65, 0.15, 0.35);
+            for (const o of E) {
+              if (o !== e && o.z <= 0 && Math.hypot(o.x - b.x, o.y - b.y) < b.aoe) {
+                damageEnemy(o, b.d * 0.55, false);
+              }
+            }
+          }
+          if (b.pc > 0) b.pc--;
+          else { b.l = 0; break; }
+        }
+      }
+    } else if (Math.hypot(b.x - P.x, b.y - P.y) < b.r + 4.2) {
+      hurtPlayer(b.d || 1);
+      b.l = 0;
+    }
+
+    if (b.l <= 0) { B[i] = B[B.length - 1]; B.pop(); }
+  }
+
+  // Update Enemies
+  for (let i = E.length - 1; i >= 0; i--) {
+    const e = E[i];
+    if (!e) continue;
+    updateEnemy(e, dt);
+    if (e.hp <= 0) killEnemy(e);
+  }
+
+  // Pickups (with Magnet attraction)
+  for (let j = R.pk.length - 1; j >= 0; j--) {
+    const k = R.pk[j];
+    const dist = Math.hypot(k.x - P.x, k.y - P.y);
+    if (P.mag > 0 && dist < P.mag && (k.k === 0 || P.hp < P.mh)) {
+      const pull = 120 * dt / Math.max(1, dist);
+      k.x += (P.x - k.x) * pull;
+      k.y += (P.y - k.y) * pull;
+    }
+    if (dist < 10) {
+      if (k.k === 0) {
+        P.co++;
+        AudioEngine.sfx('coin');
+        addFloat(k.x, k.y - 6, '+$1', '#f1c40f');
+        R.pk.splice(j, 1);
+      } else if (P.hp < P.mh) {
+        P.hp = Math.min(P.mh, P.hp + 2);
+        AudioEngine.sfx('heal');
+        addFloat(k.x, k.y - 6, '+2 VIDA', '#3ddc97');
+        R.pk.splice(j, 1);
+      }
+    }
+  }
+
+  // Items on Pedestals
+  for (let j = R.it.length - 1; j >= 0; j--) {
+    const o = R.it[j];
+    if (Math.hypot(o.x - P.x, o.y - P.y) < 12) {
+      if (o.p > P.co) {
+        if (tm - lowCoinWarn > 1.5) {
+          lowCoinWarn = tm;
+          toast(`Moedas insuficientes (precisa $${o.p})`);
+        }
+      } else {
+        P.co -= o.p;
+        giveItem(o.i);
+        R.it.splice(j, 1);
+      }
+    }
+  }
+
+  // Proximity Interactive Prop check
+  nearInteract = null;
+  let bestPropD = 22;
+  for (const pr of R.props) {
+    if (pr.k === 'torch') continue;
+    const d = Math.hypot(pr.x - P.x, pr.y - P.y);
+    if (d < bestPropD) { bestPropD = d; nearInteract = pr; }
+  }
+  const btnInt = $('btn-interact');
+  if (btnInt) btnInt.classList.toggle('show', Boolean(nearInteract && run && !pz));
+
+  // Trapdoor to next floor
+  if (R.td && Math.hypot((R.w * TS) / 2 - P.x, (R.h * TS) / 2 - P.y) < 11) {
+    F++;
+    P.so += 4 * P.sm;
+    if (endlessMode) S.endlessBest = Math.max(S.endlessBest, F);
+    else S.b = Math.max(S.b, F);
+    if (F >= 5) unlockAch(13);
+    saveState();
+    return nextFloor();
+  }
+
+  if (!R.cl && !E.length) clearRoom();
+  if (winT > 0 && (winT -= dt) <= 0) return triggerVictory();
+
+  // Room door transition
+  const px = Math.floor(P.x / TS), py = Math.floor(P.y / TS);
+  if (T(px, py) === 2) {
+    const cx = R.w >> 1, cy = R.h >> 1;
+    const dir = (px === cx && py === 0) ? 0
+              : (px === cx && py === R.h - 1) ? 1
+              : (px === 0 && py === cy) ? 2
+              : (px === R.w - 1 && py === cy) ? 3 : -1;
+    if (dir >= 0) {
+      const nb = Dungeon.rg(M, R.x + D[dir][0], R.y + D[dir][1]);
+      if (nb) {
+        const [ix, iy] = Dungeon.insideDoorPos(nb, dir ^ 1);
+        enterRoom(nb, ix * TS + 8, iy * TS + 8);
+      }
+    }
+  }
+
+  // Smooth pixel camera update
+  const rwPx = R.w * TS, rhPx = R.h * TS;
+  let targetX = rwPx / 2, targetY = rhPx / 2 - 4;
+  if (rwPx > W - 28) targetX = clamp(lerp(rwPx / 2, P.x, 0.72), W / 2 - 12, rwPx - W / 2 + 12);
+  if (rhPx > H - 28) targetY = clamp(lerp(rhPx / 2, P.y, 0.75), H / 2 - 16, rhPx - H / 2 + 16);
+  camX = lerp(camX, targetX, Math.min(1, dt * 10));
+  camY = lerp(camY, targetY, Math.min(1, dt * 10));
+}
+
+function saveRunSnapshot() {
+  if (!run || !P || !R) return;
+  const serializedM = {};
+  for (const k in M) {
+    const r = M[k];
+    serializedM[k] = {
+      x: r.x, y: r.y, w: r.w, h: r.h, t: r.t, tpl: r.tpl,
+      d: [...r.d], cl: r.cl, v: r.v, revealed: r.revealed,
+      g: [...r.g],
+      props: r.props.map(p => ({ ...p })),
+      it: r.it.map(o => ({ ...o })),
+      pk: r.pk.map(p => ({ ...p })),
+      td: r.td, challengeState: r.challengeState, challengeWave: r.challengeWave
+    };
+  }
+  S.activeRun = {
+    v: 2,
+    F, endless: endlessMode ? 1 : 0, soulId: P.soulId,
+    kills, runTime, secretsFound,
+    curKey: R.x + ',' + R.y,
+    P: {
+      x: P.x, y: P.y, hp: P.hp, mh: P.mh, ar: P.ar, dm: P.dm, ra: P.ra, sp: P.sp,
+      lf: P.lf, ss: P.ss, pc: P.pc, hm: P.hm, mu: P.mu, vm: P.vm, cr: P.cr, bn: P.bn,
+      bu: P.bu, ch2: P.ch2, po: P.po, mk: P.mk, fl: P.fl, aoe: P.aoe, sm: P.sm, mag: P.mag,
+      ac: P.ac, ch: P.ch, co: P.co, so: P.so, inv: [...P.inv], syns: [...P.syns], shots: P.shots
+    },
+    M: serializedM
+  };
+  saveState();
+}
+
+function recordHistory(win, cause) {
+  const d = new Date();
+  const stamp = `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+  S.history.unshift({
+    date: stamp, soul: P.soulId, win: win ? 1 : 0,
+    floor: F, kills, items: P.inv.length, cause,
+    endless: endlessMode ? 1 : 0, time: Math.round(runTime)
+  });
+  S.history = S.history.slice(0, 15);
+}
+
+function createFreshPlayer(soulId) {
+  const soul = SOULS[soulId] || SOULS[0];
+  const p = {
+    soulId,
+    x: 120, y: 72, sx: 120, sy: 72,
+    hp: 6, mh: 6, ar: 0, arRegen: 0, crownRegen: 0,
+    dm: 3, ra: 0.38, sp: 62, lf: 0.85, ss: 155,
+    pc: 0, hm: 0, mu: 0, vm: 0, cr: 0.05, bn: 0,
+    bu: 0, ch2: 0, po: 0, mk: 0, fl: 0, aoe: 0,
+    sm: 1, mag: 0, lk: 0, lt: 1, dbl: 0, rev: 0, dsh: 0, stunDash: 0,
+    slowB: 0, mapAll: 0,
+    ac: soul.activeId, ch: ACTIVES[soul.activeId].cost,
+    co: S.up.ft * 2, so: 0,
+    inv: [], syns: [], shots: 0, killChargeCtr: 0,
+    dx: 0, dy: 1, aimX: 0, aimY: 1, flip: false,
+    dc: 0, dcd: 1.15, dt: 0, iv: 0, cd: 0, timeSlowT: 0,
+    col: soul.col, eye: soul.eye, sprite: soul.sprite
+  };
+  for (const k in soul.mod) p[k] += soul.mod[k];
+  p.mh = Math.max(2, p.mh + S.up.hp);
+  p.dm *= (1 + 0.10 * S.up.dm);
+  p.cr += S.up.cr * 0.04;
+  p.hp = p.mh;
+  return p;
+}
+
+function startNewRun(soulId = S.selectedSoul, endless = false) {
+  AudioEngine.ensure();
+  S.selectedSoul = soulId;
+  endlessMode = endless ? 1 : 0;
+  F = endless ? 4 : 1;
+  kills = 0; runTime = 0; secretsFound = 0; winT = 0;
+  PT = []; FT = []; B = []; HAZ = [];
+  S.stats.runs++;
+  P = createFreshPlayer(soulId);
+  run = 1; pz = 0;
+  UI.close();
+  Input.refreshTouchVisibility();
+  nextFloor();
+}
+
+function resumeSavedRun() {
+  const snap = sanitizeRunSnapshot(S.activeRun);
+  if (!snap) return toast('Partida salva não encontrada.');
+  AudioEngine.ensure();
+  F = snap.F; endlessMode = snap.endless;
+  kills = snap.kills; runTime = snap.runTime; secretsFound = snap.secretsFound; winT = 0;
+  PT = []; FT = []; B = []; HAZ = [];
+  P = createFreshPlayer(snap.soulId);
+  Object.assign(P, snap.P);
+  M = {};
+  for (const k in snap.M) {
+    const r = snap.M[k];
+    M[k] = { ...r, en: [], decals: [] };
+  }
+  const cur = M[snap.curKey] || M['3,3'];
+  run = 1; pz = 0;
+  UI.close();
+  Input.refreshTouchVisibility();
+  if (!cur.cl) cur.v = 0; // respawn room wave cleanly if saved mid-unfinished combat
+  enterRoom(cur, P.x, P.y);
+  toast('Partida retomada!', 'rare');
+}
+
+function triggerDeath(cause) {
+  run = 0; pz = 0;
+  S.stats.deaths++;
+  S.s += P.so;
+  S.stats.soulsEarned += P.so;
+  if (endlessMode) S.endlessBest = Math.max(S.endlessBest, F);
+  else S.b = Math.max(S.b, F);
+  S.activeRun = null;
+  recordHistory(false, cause);
+  checkSoulUnlocks();
+  saveState();
+  AudioEngine.setMood('menu');
+  AudioEngine.playStinger('die');
+  Input.refreshTouchVisibility();
+  UI.showEndScreen(false);
+}
+
+function triggerVictory() {
+  run = 0; pz = 0;
+  S.stats.wins++;
+  const bonus = 25;
+  S.s += P.so + bonus;
+  S.stats.soulsEarned += P.so + bonus;
+  if (!S.stats.fastestWin || runTime < S.stats.fastestWin) S.stats.fastestWin = Math.round(runTime);
+  S.b = Math.max(S.b, 3);
+  S.endlessUnlocked = 1;
+  if (!S.u[2]) { S.u[2] = 1; toast('Brasa desbloqueada!', 'epic'); }
+  unlockAch(4);
+  if (P.soulId === 1 || P.soulId === 2) unlockAch(11);
+  S.activeRun = null;
+  recordHistory(true, 'O Abismo derrotado');
+  checkSoulUnlocks();
+  saveState();
+  AudioEngine.setMood('menu');
+  AudioEngine.playStinger('win');
+  Input.refreshTouchVisibility();
+  UI.showEndScreen(true);
+}
+
+/* ============================================================================
+   9. CANVAS RENDERER, LIGHTING & HUD
+   ============================================================================ */
+const Renderer = (() => {
+  const L = mkCanvas(W, H), Lx = L.getContext('2d');
+  const titleMotes = Array.from({ length: 42 }, () => ({
+    x: rnd(0, W), y: rnd(0, H), sp: rnd(6, 18), sz: Math.random() < 0.7 ? 1 : 2,
+    c: pk(['#8e5bd1', '#c0392b', '#7fd1e8', '#e8e0f0'])
+  }));
+
+  function drawTitleScene(dt) {
+    X.fillStyle = '#06030b';
+    X.fillRect(0, 0, W, H);
+
+    // Subtle deep radial glow
+    const g = X.createRadialGradient(W / 2, H * 0.48, 8, W / 2, H * 0.48, 170);
+    g.addColorStop(0, 'rgba(110, 42, 130, 0.24)');
+    g.addColorStop(0.55, 'rgba(92, 22, 38, 0.12)');
+    g.addColorStop(1, 'rgba(6, 3, 11, 0)');
+    X.fillStyle = g;
+    X.fillRect(0, 0, W, H);
+
+    // Distant shadowy columns
+    X.fillStyle = '#0d0717';
+    for (const px of [34, 88, 256, 310]) {
+      X.fillRect(px, 0, 16, H);
+      X.fillStyle = '#140b24';
+      X.fillRect(px + 2, 0, 3, H);
+      X.fillStyle = '#0d0717';
+    }
+
+    // Floating soul embers
+    for (const m of titleMotes) {
+      m.y -= m.sp * dt;
+      m.x += Math.sin(tm * 1.4 + m.y * 0.05) * 6 * dt;
+      if (m.y < -4) { m.y = H + 4; m.x = rnd(0, W); }
+      X.fillStyle = m.c;
+      X.globalAlpha = 0.45 + 0.35 * Math.sin(tm * 3 + m.x);
+      X.fillRect(m.x | 0, m.y | 0, m.sz, m.sz);
+    }
+    X.globalAlpha = 1;
+
+    // Preview selected soul gently hovering below center
+    const soul = SOULS[S.selectedSoul] || SOULS[0];
+    const sy = H * 0.72 + Math.sin(tm * 2.5) * 3;
+    X.fillStyle = 'rgba(0,0,0,0.45)';
+    X.fillRect(W / 2 - 8, H * 0.72 + 10, 16, 4);
+    ART.drawSprite(X, soul.sprite, soul.col, W / 2, sy, 20, false, false, soul.eye);
+  }
+
+  function drawMinimap() {
+    const mx0 = W - 54, my0 = 5, cs = 7;
+    X.fillStyle = 'rgba(8, 4, 15, 0.72)';
+    X.fillRect(mx0 - 3, my0 - 3, 51, 51);
+    X.strokeStyle = 'rgba(138, 127, 168, 0.35)';
+    X.strokeRect(mx0 - 3.5, my0 - 3.5, 52, 52);
+
+    const oracleVision = P.soulId === 4 || P.mapAll;
+    for (const k in M) {
+      const r = M[k];
+      const adjVisited = D.some((d, i) => {
+        const nb = r.d[i] === 1 && Dungeon.rg(M, r.x + d[0], r.y + d[1]);
+        return nb && nb.v;
+      });
+      const visible = r.v || r.revealed || (adjVisited && (r.t !== 'x' || oracleVision)) || (P.mapAll && r.t !== 'x');
+      if (!visible) continue;
+      if (r.t === 'x' && !r.v && !r.revealed) {
+        // Subtle ? indicator for Oráculo
+        if (oracleVision && adjVisited) {
+          X.fillStyle = 'rgba(255,94,126,0.45)';
+          X.fillRect(mx0 + r.x * cs + 1, my0 + r.y * cs + 1, 4, 4);
+        }
+        continue;
+      }
+      const rx = mx0 + r.x * cs, ry = my0 + r.y * cs;
+      // Connections
+      X.fillStyle = 'rgba(180,165,210,0.45)';
+      if (r.d[3] === 1) X.fillRect(rx + 5, ry + 2, 2, 2);
+      if (r.d[1] === 1) X.fillRect(rx + 2, ry + 5, 2, 2);
+
+      X.fillStyle = r === R ? '#ffffff' : (r.v ? (ROOM_COLORS[r.t] || '#8a7fa8') : '#382a4f');
+      X.fillRect(rx, ry, 5, 5);
+      if (r === R && ((tm * 4) & 1)) {
+        X.fillStyle = '#090510';
+        X.fillRect(rx + 1, ry + 1, 3, 3);
+      } else if (r.v && r.it && r.it.length > 0) {
+        X.fillStyle = '#f1c40f';
+        X.fillRect(rx + 2, ry + 2, 1, 1);
+      }
+    }
+  }
+
+  function drawHud() {
+    // Top-left health, armor, dash & active (strictly bounded within x: 4..152)
+    const pipsTotal = Math.min(P.mh, 14) + Math.min(P.ar, 6);
+    const twoRows = pipsTotal > 11;
+    const boxW = 148, boxH = twoRows ? 31 : 25;
+    X.fillStyle = 'rgba(8, 4, 15, 0.74)';
+    X.fillRect(4, 4, boxW, boxH);
+    X.strokeStyle = 'rgba(138, 127, 168, 0.35)';
+    X.strokeRect(3.5, 3.5, boxW + 1, boxH + 1);
+
+    const drawPip = (idx, isArmor, full, half) => {
+      const colIdx = idx % 11;
+      const rowIdx = Math.floor(idx / 11);
+      const px = 8 + colIdx * 6;
+      const py = 7 + rowIdx * 6;
+      if (isArmor) {
+        X.fillStyle = '#38bdf8'; X.fillRect(px, py, 4, 4);
+        X.fillStyle = '#bae6fd'; X.fillRect(px, py, 2, 2);
+      } else {
+        X.fillStyle = '#2b1833'; X.fillRect(px, py, 5, 4);
+        if (full || half) {
+          X.fillStyle = '#e0334c'; X.fillRect(px, py, full ? 5 : 3, 4);
+          X.fillStyle = '#ff8fa3'; X.fillRect(px, py, 2, 1);
+        }
+      }
+    };
+    let pipIdx = 0;
+    for (let i = 0; i < Math.min(P.mh, 14); i++) {
+      drawPip(pipIdx++, false, P.hp >= i + 1, P.hp > i);
+    }
+    for (let i = 0; i < Math.min(P.ar, 6); i++) {
+      drawPip(pipIdx++, true, true, false);
+    }
+
+    const barY = twoRows ? 21 : 15;
+    // Dash bar
+    const dashMax = P.dcd * (P.soulId === 1 ? 0.65 : 1) * (1 - S.up.cd * 0.10);
+    const dashPct = clamp(1 - P.dc / Math.max(0.1, dashMax), 0, 1);
+    X.fillStyle = '#271a3b';
+    X.fillRect(8, barY, 36, 3);
+    X.fillStyle = dashPct >= 1 ? '#7fd1e8' : '#4a7a96';
+    X.fillRect(8, barY, Math.round(36 * dashPct), 3);
+
+    // Active skill charge bar
+    if (P.ac >= 0) {
+      const act = ACTIVES[P.ac];
+      const ready = P.ch >= act.cost;
+      const pct = clamp(P.ch / act.cost, 0, 1);
+      X.fillStyle = '#271a3b';
+      X.fillRect(50, barY, 44, 3);
+      X.fillStyle = ready ? '#f1c40f' : '#9b59b6';
+      X.fillRect(50, barY, Math.round(44 * pct), 3);
+      ART.pxText(X, `Q:${Math.min(P.ch, act.cost)}/${act.cost}`, 8, barY + 5, ready ? '#f1c40f' : '#cbbde2', 'left', 1);
+    }
+
+    // Top-center floor / coins / souls pill (bounded x: 156..300)
+    const label = `$${P.co} ALM:${P.so} AND:${F}${endlessMode ? '+' : '/3'}`;
+    X.fillStyle = 'rgba(8, 4, 15, 0.74)';
+    X.fillRect(156, 4, 144, 13);
+    X.strokeStyle = 'rgba(138, 127, 168, 0.25)';
+    X.strokeRect(155.5, 3.5, 145, 14);
+    ART.pxText(X, label, 228, 8, '#e2daee', 'center', 1);
+
+    // Minimap
+    drawMinimap();
+
+    // Boss Health Bar
+    const bs = E.find(e => e.b != null);
+    if (bs) {
+      const bd = BOSSES[bs.b];
+      const bw = 200, bx = (W - bw) / 2, by = H - 15;
+      X.fillStyle = 'rgba(5, 2, 10, 0.85)';
+      X.fillRect(bx - 2, by - 11, bw + 4, 21);
+      X.strokeStyle = bd.c;
+      X.strokeRect(bx - 1.5, by - 2.5, bw + 3, 9);
+      const pct = clamp(bs.hp / bs.mh, 0, 1);
+      X.fillStyle = '#2b0d16';
+      X.fillRect(bx, by - 1, bw, 6);
+      X.fillStyle = bs.ph === 2 ? '#ff4757' : bs.ph === 1 ? '#e056fd' : bd.c;
+      X.fillRect(bx, by - 1, Math.round(bw * pct), 6);
+      // Phase markers
+      X.fillStyle = '#090510';
+      X.fillRect(bx + Math.round(bw * 0.62), by - 1, 1, 6);
+      X.fillRect(bx + Math.round(bw * 0.28), by - 1, 1, 6);
+      ART.pxText(X, `${bd.name} - ${bd.title}`, W / 2, by - 9, '#fff', 'center', 1);
+    }
+
+    // Boss Banner intro
+    if (bossBannerT > 0 && bossBannerObj) {
+      X.globalAlpha = clamp(bossBannerT, 0, 1);
+      X.fillStyle = 'rgba(10, 4, 18, 0.82)';
+      X.fillRect(40, 46, W - 80, 30);
+      X.strokeStyle = bossBannerObj.c;
+      X.strokeRect(40.5, 46.5, W - 81, 29);
+      ART.pxText(X, bossBannerObj.name, W / 2, 53, '#fff', 'center', 1);
+      ART.pxText(X, bossBannerObj.title, W / 2, 63, bossBannerObj.c, 'center', 1);
+      X.globalAlpha = 1;
+    }
+
+    // Interaction prompt
+    if (nearInteract && !pz) {
+      const py = bs ? H - 30 : H - 16;
+      X.fillStyle = 'rgba(12, 8, 22, 0.86)';
+      X.fillRect(W / 2 - 96, py - 3, 192, 11);
+      ART.pxText(X, `[F] ${nearInteract.label}`, W / 2, py, '#f1c40f', 'center', 1);
+    }
+  }
+
+  function drawGameScene() {
+    X.fillStyle = '#040208';
+    X.fillRect(0, 0, W, H);
+    if (!R) return;
+
+    const theme = FLOOR_THEMES[Math.min(FLOOR_THEMES.length - 1, F - 1)];
+    const pal = theme.c;
+    const ox = Math.round(W / 2 - camX + (sh > 0 ? rnd(-sh * 0.3, sh * 0.3) : 0));
+    const oy = Math.round(H / 2 - camY + (sh > 0 ? rnd(-sh * 0.3, sh * 0.3) : 0));
+
+    X.save();
+    X.translate(ox, oy);
+
+    // 1. Tiles
+    const spAct = spikesActive(), spWarn = spikesWarning();
+    for (let y = 0; y < R.h; y++) {
+      for (let x = 0; x < R.w; x++) {
+        const t = T(x, y), px = x * TS, py = y * TS;
+        const hash = (x * 37 + y * 13) % 7;
+
+        if (t === 5) {
+          // Bottomless chasm
+          X.fillStyle = '#030106';
+          X.fillRect(px, py, TS, TS);
+          if (y > 0 && T(x, y - 1) !== 5) {
+            X.fillStyle = pal[2];
+            X.fillRect(px, py, TS, 3);
+          }
+          continue;
+        }
+
+        // Base floor tile
+        X.fillStyle = (x + y) & 1 ? pal[0] : pal[1];
+        X.fillRect(px, py, TS, TS);
+        if (hash === 0 && S.cfg.gfx > 0) {
+          X.fillStyle = 'rgba(255,255,255,0.03)';
+          X.fillRect(px + 3, py + 5, 3, 1);
+          X.fillRect(px + 10, py + 11, 2, 2);
+        }
+
+        // Wall drop shadow onto floor below
+        if (y > 0 && (T(x, y - 1) === 1 || T(x, y - 1) === 4) && t !== 1 && t !== 4) {
+          X.fillStyle = 'rgba(0,0,0,0.34)';
+          X.fillRect(px, py, TS, 4);
+        }
+
+        if (t === 1 || t === 4) {
+          X.fillStyle = pal[2];
+          X.fillRect(px, py, TS, TS);
+          X.fillStyle = pal[3];
+          X.fillRect(px, py, TS, 3);
+          X.fillRect(px, py + 9, TS, 1);
+          X.fillStyle = 'rgba(0,0,0,0.28)';
+          X.fillRect(px, py + TS - 2, TS, 2);
+          if (t === 4) {
+            // Subtle glowing crack hint on secret walls
+            X.fillStyle = '#090510';
+            X.fillRect(px + 6, py + 3, 2, 5);
+            X.fillRect(px + 8, py + 7, 2, 6);
+            if (((tm * 3) | 0) % 4 === 0) {
+              X.fillStyle = '#c084fc';
+              X.fillRect(px + 7, py + 5, 1, 2);
+            }
+          }
+        } else if (t === 2) {
+          // Open door
+          X.fillStyle = '#05030a';
+          X.fillRect(px + 2, py + 2, TS - 4, TS - 4);
+          // Check if adjacent is Boss room -> red warning frame
+          const cx = R.w >> 1, cy = R.h >> 1;
+          const dir = (x === cx && y === 0) ? 0 : (x === cx && y === R.h - 1) ? 1 : (x === 0 && y === cy) ? 2 : 3;
+          const nb = Dungeon.rg(M, R.x + D[dir][0], R.y + D[dir][1]);
+          X.fillStyle = nb && nb.t === 'b' ? '#c0392b' : pal[3];
+          X.fillRect(px + 3, py + 3, TS - 6, 2);
+          X.fillRect(px + 3, py + TS - 5, TS - 6, 2);
+        } else if (t === 3) {
+          // Locked door
+          X.fillStyle = '#2d0c16';
+          X.fillRect(px, py, TS, TS);
+          X.fillStyle = '#c0392b';
+          X.fillRect(px + 2, py + 3, TS - 4, 2);
+          X.fillRect(px + 2, py + 7, TS - 4, 2);
+          X.fillRect(px + 2, py + 11, TS - 4, 2);
+        } else if (t === 6) {
+          // Retractable spikes
+          X.fillStyle = '#140c1f';
+          X.fillRect(px + 2, py + 2, TS - 4, TS - 4);
+          if (spAct) {
+            X.fillStyle = '#cbd5e1';
+            for (const [sx, sy] of [[4,4],[10,4],[4,10],[10,10]]) {
+              X.fillRect(px + sx, py + sy - 2, 2, 4);
+              X.fillStyle = '#fff'; X.fillRect(px + sx, py + sy - 2, 1, 1); X.fillStyle = '#cbd5e1';
+            }
+          } else if (spWarn) {
+            X.fillStyle = '#f1c40f';
+            X.fillRect(px + 4, py + 4, 2, 2); X.fillRect(px + 10, py + 4, 2, 2);
+            X.fillRect(px + 4, py + 10, 2, 2); X.fillRect(px + 10, py + 10, 2, 2);
+          } else {
+            X.fillStyle = '#08040d';
+            X.fillRect(px + 4, py + 4, 2, 2); X.fillRect(px + 10, py + 4, 2, 2);
+            X.fillRect(px + 4, py + 10, 2, 2); X.fillRect(px + 10, py + 10, 2, 2);
+          }
+        } else if (t === 7) {
+          ART.drawSprite(X, 'prop_urn', '#9a8eb3', px + 8, py + 8, 12);
+        }
+      }
+    }
+
+    // 2. Decals
+    for (const d of R.decals) {
+      X.fillStyle = d.c;
+      X.fillRect(Math.round(d.x - d.r), Math.round(d.y - d.r * 0.5), d.r * 2, d.r);
+    }
+
+    // 3. Trapdoor to next floor
+    if (R.td) {
+      const tx = (R.w * TS) / 2, ty = (R.h * TS) / 2;
+      X.fillStyle = '#05030a';
+      X.fillRect(tx - 9, ty - 9, 18, 18);
+      X.strokeStyle = '#7fd1e8';
+      X.strokeRect(tx - 9.5, ty - 9.5, 19, 19);
+      X.fillStyle = '#8a7fa8';
+      X.fillRect(tx - 6, ty - 6, 12, 3);
+      X.fillRect(tx - 6, ty + 2, 12, 3);
+    }
+
+    // 4. Telegraphed Void Rifts
+    for (const hz of HAZ) {
+      const pct = 1 - hz.tm / hz.maxTm;
+      X.strokeStyle = '#c084fc';
+      X.beginPath();
+      X.arc(hz.x, hz.y, hz.r, 0, Math.PI * 2);
+      X.stroke();
+      X.fillStyle = 'rgba(168, 85, 247, 0.25)';
+      X.beginPath();
+      X.arc(hz.x, hz.y, hz.r * pct, 0, Math.PI * 2);
+      X.fill();
+    }
+
+    // 5. Props
+    for (const pr of R.props) {
+      if (pr.k === 'torch') {
+        X.fillStyle = '#4a3525';
+        X.fillRect(pr.x - 1, pr.y - 2, 2, 5);
+        const f = ((tm * 12 + pr.x) | 0) % 3;
+        X.fillStyle = f === 0 ? '#ffd24a' : '#ff7a45';
+        X.fillRect(pr.x - 2, pr.y - 5 - (f & 1), 4, 4);
+      } else if (pr.k === 'monolith' || pr.k === 'lore_shrine') {
+        ART.drawSprite(X, 'prop_monolith', pr.used ? '#64587a' : '#8e5bd1', pr.x, pr.y, 16, false, false, pr.used ? '#8a7fa8' : '#7fd1e8');
+      } else if (pr.k === 'fountain') {
+        ART.drawSprite(X, 'prop_altar', pr.used ? '#475569' : '#38bdf8', pr.x, pr.y, 16);
+      } else if (pr.k === 'challenge') {
+        ART.drawSprite(X, 'prop_monolith', pr.used ? '#475569' : '#fb923c', pr.x, pr.y, 16, false, false, '#ff4757');
+      } else if (pr.k === 'altar_blood' || pr.k === 'altar_ash' || pr.k === 'mirror' || pr.k === 'reroll') {
+        const col = pr.k === 'altar_blood' ? '#c0392b' : pr.k === 'mirror' ? '#7fd1e8' : pr.k === 'reroll' ? '#f1c40f' : '#9a8eb3';
+        ART.drawSprite(X, 'prop_altar', pr.used && pr.k !== 'reroll' ? '#3f384d' : col, pr.x, pr.y, 15);
+      }
+    }
+
+    // 6. Pedestal Items
+    for (const o of R.it) {
+      const it = o.i >= 0 ? ITEMS[o.i] : null;
+      const rar = it ? RARITY_INFO[it.rarity] : RARITY_INFO.common;
+      const col = o.i < 0 ? '#e0334c' : rar.col;
+      const bob = Math.sin(tm * 4 + o.x) * 2;
+      X.fillStyle = '#2d1e42';
+      X.fillRect(o.x - 6, o.y + 3, 12, 4);
+      X.fillStyle = '#533975';
+      X.fillRect(o.x - 5, o.y + 2, 10, 2);
+      // Rarity ring
+      if (it && it.rarity !== 'common') {
+        X.strokeStyle = col;
+        X.globalAlpha = 0.45 + 0.3 * Math.sin(tm * 5);
+        X.strokeRect(o.x - 6, o.y - 9 + bob, 12, 12);
+        X.globalAlpha = 1;
+      }
+      X.fillStyle = col;
+      X.fillRect(o.x - 3, o.y - 6 + bob, 6, 6);
+      X.fillStyle = '#fff';
+      X.fillRect(o.x - 2, o.y - 5 + bob, 2, 2);
+      if (o.p) ART.pxText(X, `$${o.p}`, o.x, o.y - 14, P.co >= o.p ? '#f1c40f' : '#e0334c', 'center', 1);
+    }
+
+    // Nearby item tooltip in world space
+    const nearIt = R.it.find(o => Math.hypot(o.x - P.x, o.y - P.y) < 30);
+    if (nearIt) {
+      const txt = nearIt.i < 0 ? 'CORACAO: +2 VIDA' : `${ITEMS[nearIt.i].name}: ${ITEMS[nearIt.i].desc}`;
+      const col = nearIt.i < 0 ? '#ff8fa3' : RARITY_INFO[ITEMS[nearIt.i].rarity].col;
+      ART.pxText(X, txt.slice(0, 42), clamp(nearIt.x, 76, R.w * TS - 76), nearIt.y - 22, col, 'center', 1);
+    }
+
+    // 7. Pickups
+    for (const k of R.pk) {
+      const bob = Math.sin(tm * 6 + k.x) * 1.4;
+      X.fillStyle = 'rgba(0,0,0,0.4)';
+      X.fillRect(k.x - 2, k.y + 3, 4, 2);
+      if (k.k === 0) {
+        X.fillStyle = '#f1c40f';
+        X.fillRect(k.x - 2, k.y - 2 + bob, 4, 5);
+        X.fillStyle = '#fff9c4';
+        X.fillRect(k.x - 1, k.y - 1 + bob, 1, 2);
+      } else {
+        X.fillStyle = '#e0334c';
+        X.fillRect(k.x - 2, k.y - 2 + bob, 5, 4);
+        X.fillStyle = '#ff99aa';
+        X.fillRect(k.x - 1, k.y - 1 + bob, 2, 1);
+      }
+    }
+
+    // 8. Aiming laser telegraphs
+    for (const e of E) {
+      if (!e.aimOn || e.z > 0) continue;
+      X.strokeStyle = e.b != null ? 'rgba(232, 121, 249, 0.7)' : 'rgba(255, 71, 87, 0.65)';
+      X.beginPath();
+      X.moveTo(e.x, e.y);
+      X.lineTo(e.x + Math.cos(e.aimA) * 180, e.y + Math.sin(e.aimA) * 180);
+      X.stroke();
+    }
+
+    // 9. Enemies & Bosses
+    for (const e of E) {
+      const isBoss = e.b != null;
+      const d = isBoss ? BOSSES[e.b] : ENEMIES[e.t];
+      const sz = isBoss ? d.size : d.z;
+      const bob = Math.sin(tm * 6 + e.x) * 0.8;
+      X.globalAlpha = e.z > 0 ? 0.35 : 1;
+
+      // Ground shadow
+      X.fillStyle = 'rgba(0,0,0,0.45)';
+      X.fillRect(Math.round(e.x - sz * 0.38), Math.round(e.y + sz * 0.35), Math.round(sz * 0.76), 3);
+
+      // Elite aura ring
+      if (e.elite) {
+        X.strokeStyle = e.elite.col;
+        X.strokeRect(Math.round(e.x - sz / 2 - 1), Math.round(e.y - sz / 2 - 1 + bob), sz + 2, sz + 2);
+      }
+
+      const flash = e.fl > 0 || (e.w && ((tm * 16) & 1));
+      const tint = e.ch2 > 0 ? '#7fd1e8' : e.br > 0 ? '#ff7a45' : d.c;
+      ART.drawSprite(X, d.k, tint, e.x, e.y + bob, sz, e.flip, flash, d.eye);
+
+      // Status icons above enemy
+      let sx = e.x - 4;
+      if (e.br > 0) { X.fillStyle = '#ff7a45'; X.fillRect(sx, e.y - sz / 2 - 5, 3, 3); sx += 4; }
+      if (e.po > 0) { X.fillStyle = '#3ddc97'; X.fillRect(sx, e.y - sz / 2 - 5, 3, 3); sx += 4; }
+      if (e.ch2 > 0){ X.fillStyle = '#7fd1e8'; X.fillRect(sx, e.y - sz / 2 - 5, 3, 3); sx += 4; }
+      if (e.mk > 0) { X.fillStyle = '#e084ff'; X.fillRect(sx, e.y - sz / 2 - 5, 3, 3); sx += 4; }
+      if (e.stun>0) { X.fillStyle = '#f1c40f'; X.fillRect(sx, e.y - sz / 2 - 5, 3, 3); }
+
+      // Non-boss HP mini-bar when damaged
+      if (!isBoss && e.hp < e.mh && e.z <= 0) {
+        const bw = Math.max(10, sz);
+        X.fillStyle = '#090510';
+        X.fillRect(Math.round(e.x - bw / 2), Math.round(e.y - sz / 2 - 3), bw, 2);
+        X.fillStyle = e.elite ? e.elite.col : '#e0334c';
+        X.fillRect(Math.round(e.x - bw / 2), Math.round(e.y - sz / 2 - 3), Math.max(1, Math.round(bw * (e.hp / e.mh))), 2);
+      }
+      X.globalAlpha = 1;
+    }
+
+    // 10. Player
+    if (P && !(P.iv > 0 && ((tm * 20) & 1))) {
+      const bob = Math.sin(tm * 8) * 0.8;
+      X.fillStyle = 'rgba(0,0,0,0.5)';
+      X.fillRect(Math.round(P.x - 5), Math.round(P.y + 5), 10, 3);
+      X.globalAlpha = P.dt > 0 ? 0.55 : 1;
+      ART.drawSprite(X, P.sprite, P.col, P.x, P.y + bob, 13, P.flip, false, P.eye);
+      X.globalAlpha = 1;
+      if (P.ar > 0) {
+        X.strokeStyle = 'rgba(127, 209, 232, 0.55)';
+        X.beginPath();
+        X.arc(P.x, P.y, 8, 0, Math.PI * 2);
+        X.stroke();
+      }
+      // Subtle aim indicator pip
+      const adx = P.aimX || P.dx, ady = P.aimY || P.dy;
+      const al = Math.hypot(adx, ady) || 1;
+      X.fillStyle = '#ffffff';
+      X.fillRect(Math.round(P.x + (adx / al) * 9 - 1), Math.round(P.y + (ady / al) * 9 - 1), 2, 2);
+    }
+
+    // 11. Projectiles
+    for (const b of B) {
+      X.fillStyle = b.c;
+      X.fillRect(Math.round(b.x - b.r), Math.round(b.y - b.r), Math.round(b.r * 2), Math.round(b.r * 2));
+      X.fillStyle = '#ffffff';
+      X.fillRect(Math.round(b.x - 1), Math.round(b.y - 1), 2, 2);
+    }
+
+    // 12. Particles & Floating Damage Numbers
+    for (const p of PT) {
+      X.globalAlpha = clamp(p.l / p.ml, 0, 1);
+      X.fillStyle = p.c;
+      X.fillRect(p.x | 0, p.y | 0, p.sz || 2, p.sz || 2);
+    }
+    X.globalAlpha = 1;
+    for (const f of FT) {
+      X.globalAlpha = clamp(f.l / f.ml, 0, 1);
+      ART.pxText(X, f.text, f.x, f.y, f.col, 'center', 1);
+    }
+    X.globalAlpha = 1;
+    X.restore();
+
+    // 13. Dynamic Lighting Overlay (Gfx Low skips darkness cutout for max perf)
+    if (S.cfg.gfx > 0) {
+      Lx.globalCompositeOperation = 'source-over';
+      Lx.fillStyle = 'rgba(5, 2, 10, 0.78)';
+      Lx.fillRect(0, 0, W, H);
+      Lx.globalCompositeOperation = 'destination-out';
+      const mask = ART.getLight('mask');
+      const ltCut = (wx, wy, rad) => {
+        const sx = wx + ox, sy = wy + oy;
+        Lx.drawImage(mask, sx - rad, sy - rad, rad * 2, rad * 2);
+      };
+      const pRad = 86 * (P.soulId === 0 ? 1.15 : 1) * P.lt;
+      ltCut(P.x, P.y, pRad);
+      for (const pr of R.props) {
+        if (pr.k === 'torch') ltCut(pr.x, pr.y, 44 + Math.sin(tm * 8 + pr.x) * 3);
+        else ltCut(pr.x, pr.y, 38);
+      }
+      for (const o of R.it) ltCut(o.x, o.y, 32);
+      for (const e of E) ltCut(e.x, e.y, e.b != null ? 72 : 24);
+      if (S.cfg.gfx === 2) {
+        for (const b of B) ltCut(b.x, b.y, b.f ? 18 : 13);
+      }
+      X.drawImage(L, 0, 0);
+
+      // Colored warm/ambient glow tint on High Graphics
+      if (S.cfg.gfx === 2) {
+        X.save();
+        X.globalCompositeOperation = 'lighter';
+        const warm = ART.getLight(theme.tint);
+        for (const pr of R.props) {
+          if (pr.k === 'torch') {
+            X.drawImage(warm, pr.x + ox - 28, pr.y + oy - 28, 56, 56);
+          }
+        }
+        const bsLight = E.find(e => e.b != null);
+        if (bsLight) {
+          const bGlow = ART.getLight('rgba(163,91,209,0.28)');
+          X.drawImage(bGlow, bsLight.x + ox - 44, bsLight.y + oy - 44, 88, 88);
+        }
+        X.restore();
+      }
+    }
+
+    // 14. HUD & Transition Fade
+    drawHud();
+    if (roomFade > 0) {
+      X.fillStyle = `rgba(4, 2, 8, ${clamp(roomFade * 4.5, 0, 1)})`;
+      X.fillRect(0, 0, W, H);
+    }
+
+    // Atmospheric finishing pass: subtle film grain, scanlines and cinematic vignette.
+    if (S.cfg.gfx > 0) {
+      X.save();
+      const vignette = X.createRadialGradient(W * .5, H * .46, H * .16, W * .5, H * .5, W * .72);
+      vignette.addColorStop(0, 'rgba(0,0,0,0)');
+      vignette.addColorStop(.72, 'rgba(3,1,8,.10)');
+      vignette.addColorStop(1, 'rgba(2,1,6,.48)');
+      X.fillStyle = vignette;
+      X.fillRect(0, 0, W, H);
+      X.globalAlpha = S.cfg.gfx === 2 ? .105 : .055;
+      X.fillStyle = '#d9c7f4';
+      for (let sy = 1; sy < H; sy += 4) X.fillRect(0, sy, W, 1);
+      X.globalAlpha = .16;
+      for (let n = 0; n < 18; n++) {
+        const px = (n * 71 + Math.sin(tm * .7 + n * 4) * 13 + W) % W;
+        const py = (n * 43 - tm * (5 + n % 4) + H * 3) % H;
+        X.fillStyle = n % 3 === 0 ? '#d98bff' : (n % 3 === 1 ? '#8bd8e8' : '#f2c2a0');
+        X.fillRect(px, py, n % 4 === 0 ? 2 : 1, n % 4 === 0 ? 2 : 1);
+      }
+      X.restore();
+    }
+  }
+
+  return { drawTitleScene, drawGameScene };
+})();
+
+/* ============================================================================
+   10. UNIFIED KEYBOARD + MULTI-TOUCH VIRTUAL CONTROLS
+   ============================================================================ */
+const Input = (() => {
+  const K = {};
+  let touchDetected = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+  let moveTouchId = null, aimTouchId = null;
+  let moveVec = [0, 0], aimVec = [0, 0];
+  let moveOrigin = [0, 0], aimOrigin = [0, 0];
+  let mouseDown = false, mouseAimVec = [0, 0];
+
+  const jMove = $('joy-move'), jAim = $('joy-aim');
+  const kMove = jMove.querySelector('.joy-knob'), kAim = jAim.querySelector('.joy-knob');
+
+  function refreshTouchVisibility() {
+    const activePlay = Boolean(run && !pz);
+    document.body.classList.toggle('playing', activePlay);
+    const show = activePlay && (S.cfg.touchMode === 'on' || (S.cfg.touchMode === 'auto' && touchDetected));
+    $('touch-ui').classList.toggle('visible', show);
+    $('stage').classList.toggle('touch-on', show);
+    const fixed = S.cfg.joyMode === 'fixed';
+    jMove.classList.toggle('fixed', fixed);
+    jAim.classList.toggle('fixed', fixed);
+    const sz = S.cfg.touchSize;
+    if (moveTouchId === null) {
+      jMove.style.left = Math.round(64 * sz) + 'px';
+      jMove.style.top = Math.round(innerHeight - 70 * sz) + 'px';
+    }
+    if (aimTouchId === null) {
+      jAim.style.left = Math.round(innerWidth - 134 * sz) + 'px';
+      jAim.style.top = Math.round(innerHeight - 70 * sz) + 'px';
+    }
+  }
+
+  function updateTouchUIState() {
+    if (!run || !P) return;
+    const bDash = $('btn-dash'), bAct = $('btn-active');
+    if (bDash) bDash.classList.toggle('cool', P.dc > 0);
+    if (bAct && P.ac >= 0) {
+      const ready = P.ch >= ACTIVES[P.ac].cost;
+      bAct.classList.toggle('ready', ready);
+      bAct.classList.toggle('cool', !ready);
+      bAct.textContent = ready ? 'Ativo!' : `${P.ch}/${ACTIVES[P.ac].cost}`;
+    }
+  }
+
+  function setKnob(joyEl, knobEl, ox, oy, cx, cy, active) {
+    joyEl.classList.toggle('active', active);
+    if (active) {
+      joyEl.style.left = ox + 'px';
+      joyEl.style.top = oy + 'px';
+      const maxR = 42 * S.cfg.touchSize;
+      let dx = cx - ox, dy = cy - oy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) { dx = dx / dist * maxR; dy = dy / dist * maxR; }
+      knobEl.style.transform = `translate3d(${dx}px,${dy}px,0)`;
+      if (dist > 10) return [dx / maxR, dy / maxR];
+    } else {
+      knobEl.style.transform = 'translate3d(0,0,0)';
+    }
+    return [0, 0];
+  }
+
+  function bindTouchZone(zoneEl, isAim) {
+    zoneEl.addEventListener('touchstart', e => {
+      touchDetected = true;
+      AudioEngine.ensure();
+      refreshTouchVisibility();
+      for (const t of e.changedTouches) {
+        if (!isAim && moveTouchId === null) {
+          moveTouchId = t.identifier;
+          if (S.cfg.joyMode === 'fixed') {
+            const rect = jMove.getBoundingClientRect();
+            moveOrigin = [rect.left + rect.width / 2, rect.top + rect.height / 2];
+          } else {
+            moveOrigin = [t.clientX, t.clientY];
+          }
+          moveVec = setKnob(jMove, kMove, moveOrigin[0], moveOrigin[1], t.clientX, t.clientY, true);
+        } else if (isAim && aimTouchId === null) {
+          aimTouchId = t.identifier;
+          if (S.cfg.joyMode === 'fixed') {
+            const rect = jAim.getBoundingClientRect();
+            aimOrigin = [rect.left + rect.width / 2, rect.top + rect.height / 2];
+          } else {
+            aimOrigin = [t.clientX, t.clientY];
+          }
+          aimVec = setKnob(jAim, kAim, aimOrigin[0], aimOrigin[1], t.clientX, t.clientY, true);
+        }
+      }
+      if (run && !pz) e.preventDefault();
+    }, { passive: false });
+
+    zoneEl.addEventListener('touchmove', e => {
+      for (const t of e.changedTouches) {
+        if (!isAim && t.identifier === moveTouchId) {
+          moveVec = setKnob(jMove, kMove, moveOrigin[0], moveOrigin[1], t.clientX, t.clientY, true);
+        } else if (isAim && t.identifier === aimTouchId) {
+          aimVec = setKnob(jAim, kAim, aimOrigin[0], aimOrigin[1], t.clientX, t.clientY, true);
+        }
+      }
+      if (run && !pz) e.preventDefault();
+    }, { passive: false });
+
+    const endHandler = e => {
+      for (const t of e.changedTouches) {
+        if (!isAim && t.identifier === moveTouchId) {
+          moveTouchId = null; moveVec = [0, 0];
+          setKnob(jMove, kMove, moveOrigin[0], moveOrigin[1], moveOrigin[0], moveOrigin[1], false);
+        } else if (isAim && t.identifier === aimTouchId) {
+          aimTouchId = null; aimVec = [0, 0];
+          setKnob(jAim, kAim, aimOrigin[0], aimOrigin[1], aimOrigin[0], aimOrigin[1], false);
+        }
+      }
+    };
+    zoneEl.addEventListener('touchend', endHandler, { passive: true });
+    zoneEl.addEventListener('touchcancel', endHandler, { passive: true });
+  }
+
+  function bindTouchButtons() {
+    const pressBtn = (id, fn) => {
+      const el = $(id);
+      if (!el) return;
+      el.addEventListener('touchstart', e => {
+        e.preventDefault(); e.stopPropagation();
+        AudioEngine.ensure();
+        el.classList.add('pressed');
+        fn();
+      }, { passive: false });
+      el.addEventListener('touchend', e => {
+        e.preventDefault();
+        el.classList.remove('pressed');
+      }, { passive: false });
+      el.addEventListener('click', e => {
+        if (e.pointerType === 'touch') return;
+        AudioEngine.ensure();
+        fn();
+      });
+    };
+    pressBtn('btn-dash', triggerDash);
+    pressBtn('btn-active', triggerActive);
+    pressBtn('btn-interact', interactNearest);
+    pressBtn('btn-pause', () => { if (run) pz ? UI.resume() : UI.pause(); });
+    pressBtn('btn-map', () => { if (run) pz ? UI.resume() : UI.pause('map'); });
+  }
+
+  function init() {
+    addEventListener('keydown', e => {
+      AudioEngine.ensure();
+      if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.code)) {
+        if (run || e.code === 'Space') e.preventDefault();
+      }
+      if (e.repeat) return;
+      K[e.code] = 1;
+      if (e.code === 'Space' && run && !pz) triggerDash();
+      if ((e.code === 'KeyQ' || e.code === 'KeyE') && run && !pz) triggerActive();
+      if ((e.code === 'KeyF' || e.code === 'Enter') && run && !pz && nearInteract) interactNearest();
+      if ((e.code === 'KeyM' || e.code === 'Tab') && run) { pz ? UI.resume() : UI.pause('map'); }
+      if (e.code === 'Escape' || e.code === 'KeyP') {
+        if (run) pz ? UI.resume() : UI.pause();
+      }
+    });
+
+    addEventListener('keyup', e => { K[e.code] = 0; });
+    addEventListener('blur', () => { for (const k in K) K[k] = 0; mouseDown = false; });
+
+    // Prevent pinch zoom & accidental context menu during play
+    addEventListener('gesturestart', e => e.preventDefault());
+    C.addEventListener('contextmenu', e => e.preventDefault());
+
+    // Optional Mouse Aim on Canvas
+    const calcMouseAim = e => {
+      if (!S.cfg.mouseAim || !run || !P) return;
+      const rect = C.getBoundingClientRect();
+      const cx = ((e.clientX - rect.left) / rect.width) * W;
+      const cy = ((e.clientY - rect.top) / rect.height) * H;
+      const ox = W / 2 - camX, oy = H / 2 - camY;
+      const dx = cx - (P.x + ox), dy = cy - (P.y + oy);
+      const m = Math.hypot(dx, dy) || 1;
+      mouseAimVec = [dx / m, dy / m];
+    };
+    C.addEventListener('mousedown', e => { AudioEngine.ensure(); if (e.button === 0) { mouseDown = true; calcMouseAim(e); } });
+    addEventListener('mousemove', e => { if (mouseDown) calcMouseAim(e); });
+    addEventListener('mouseup', () => { mouseDown = false; });
+
+    addEventListener('resize', refreshTouchVisibility);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && run && !pz) UI.pause();
+    });
+
+    bindTouchZone($('tz-left'), false);
+    bindTouchZone($('tz-right'), true);
+    bindTouchButtons();
+    refreshTouchVisibility();
+  }
+
+  function getMove() {
+    const x = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0);
+    const y = (K.KeyS ? 1 : 0) - (K.KeyW ? 1 : 0);
+    if (x || y) {
+      const m = Math.hypot(x, y);
+      return [x / m, y / m];
+    }
+    return moveVec;
+  }
+
+  function getAim() {
+    const x = (K.ArrowRight ? 1 : 0) - (K.ArrowLeft ? 1 : 0);
+    const y = (K.ArrowDown ? 1 : 0) - (K.ArrowUp ? 1 : 0);
+    if (x || y) {
+      const m = Math.hypot(x, y);
+      return [x / m, y / m];
+    }
+    if (aimVec[0] || aimVec[1]) return aimVec;
+    if (S.cfg.mouseAim && mouseDown) return mouseAimVec;
+    return [0, 0];
+  }
+
+  const isSprinting = () => Boolean(K.ShiftLeft || K.ShiftRight);
+
+  return { init, getMove, getAim, isSprinting, refreshTouchVisibility, updateTouchUIState };
+})();
+
+/* ============================================================================
+   11. COMPLETE MENUS, COLLECTIONS, SETTINGS & PAUSE UI MANAGER
+   ============================================================================ */
+const UI = (() => {
+  const mEl = $('m');
+
+  function render(html, titleMode = false) {
+    mEl.classList.remove('hidden');
+    mEl.innerHTML = `<div class="menu-shell ${titleMode ? 'title-mode' : ''}">${html}</div>`;
+  }
+
+  function close() {
+    mEl.innerHTML = '';
+    mEl.classList.add('hidden');
+  }
+
+  function fmtTime(sec) {
+    const s = Math.max(0, Math.round(sec));
+    return `${Math.floor(s / 60)}m${String(s % 60).padStart(2, '0')}s`;
+  }
+
+  function title() {
+    run = 0; pz = 0;
+    AudioEngine.setMood('menu');
+    Input.refreshTouchVisibility();
+    const snap = sanitizeRunSnapshot(S.activeRun);
+    const curSoul = SOULS[S.selectedSoul] || SOULS[0];
+    const contBtn = snap
+      ? `<button class="btn gold" onclick="resumeSavedRun()">▶ Continuar (Andar ${snap.F} · ${SOULS[snap.soulId]?.name || 'Alma'})</button>`
+      : '';
+    const endlessBtn = S.endlessUnlocked
+      ? `<button class="btn" onclick="startNewRun(S.selectedSoul, true)">∞ Descida Infinita (Melhor: Andar ${Math.max(4, S.endlessBest)})</button>`
+      : `<button class="btn" disabled>∞ Modo Infinito 🔒 Vença os 3 andares</button>`;
+
+    render(`
+      <div class="title-hero">
+        <h1 class="title-logo">ABYSS</h1>
+        <p class="title-sub">The Lost Soul</p>
+        <span class="title-ver">DEFINITIVE EDITION</span>
+      </div>
+      <div class="panel-body">
+        ${contBtn}
+        <button class="btn primary" onclick="startNewRun(S.selectedSoul, false)">Nova Partida · ${esc(curSoul.name)}</button>
+        ${endlessBtn}
+        <div class="btn-grid">
+          <button class="btn" onclick="UI.souls()">Seleção de Alma</button>
+          <button class="btn" onclick="UI.upgrades()">Melhorias</button>
+          <button class="btn" onclick="UI.collections('items')">Coleções</button>
+          <button class="btn" onclick="UI.achievements()">Conquistas</button>
+          <button class="btn" onclick="UI.stats()">Estatísticas</button>
+          <button class="btn" onclick="UI.settings()">Configurações</button>
+        </div>
+        <div class="btn-grid">
+          <button class="btn sm" onclick="UI.toggleMute()">Som: ${S.cfg.mute ? 'Silenciado' : 'Ligado'}</button>
+          <button class="btn sm" onclick="UI.credits()">Créditos & Guia</button>
+        </div>
+      </div>
+      <div class="meta-strip">
+        <span>Almas: <strong>${S.s}</strong></span>
+        <span>Melhor Andar: <strong>${S.b}/3</strong></span>
+        <span>Memórias: <strong>${Object.keys(S.lore).length}/${LORE.length}</strong></span>
+        <span>Conquistas: <strong>${Object.keys(S.a).length}/${ACHIEVEMENTS.length}</strong></span>
+      </div>
+    `, true);
+  }
+
+  function toggleMute() {
+    AudioEngine.ensure();
+    S.cfg.mute = S.cfg.mute ? 0 : 1;
+    AudioEngine.syncVolumes();
+    saveState();
+    if (run) pause(); else title();
+  }
+
+  function souls() {
+    const cards = SOULS.map((s, i) => {
+      const unlocked = Boolean(S.u[i]);
+      const sel = S.selectedSoul === i;
+      const act = ACTIVES[s.activeId];
+      const modHP = 6 + (s.mod.mh || 0) + S.up.hp;
+      const modDM = ((3 + (s.mod.dm || 0)) * (1 + 0.1 * S.up.dm)).toFixed(1);
+      const modSP = Math.round(62 + (s.mod.sp || 0));
+      return `
+        <div class="card ${unlocked ? 'clickable' : 'locked'} ${sel ? 'selected' : ''}"
+             onclick="${unlocked ? `UI.pickSoul(${i})` : ''}">
+          <div class="card-title">
+            <span><span class="soul-dot" style="background:${s.col}"></span> ${esc(s.name)}</span>
+            <span class="badge">${unlocked ? (sel ? 'Selecionada' : 'Pronta') : '🔒'}</span>
+          </div>
+          <div class="muted">Vida ${modHP} · Dano ${modDM} · Vel ${modSP}</div>
+          <div style="font-size:12px"><strong>Passiva (${esc(s.passiveName)}):</strong> ${esc(s.passiveDesc)}</div>
+          <div style="font-size:12px;color:var(--cyan)"><strong>Ativo (${esc(act.name)}):</strong> ${esc(act.desc)}</div>
+          ${!unlocked ? `<div class="muted" style="color:var(--gold)">Desbloqueio: ${esc(s.unlockText)}</div>` : ''}
+        </div>
+      `;
+    }).join('');
+
+    render(`
+      <div class="panel-head"><h2>Seleção de Alma</h2><button class="btn sm" onclick="UI.title()">Voltar</button></div>
+      <div class="panel-body"><div class="card-grid">${cards}</div></div>
+      <div class="panel-foot">
+        <span class="muted">Alma atual: <strong>${esc(SOULS[S.selectedSoul].name)}</strong></span>
+        <button class="btn primary" onclick="startNewRun(S.selectedSoul, false)">Descer ao ABYSS</button>
+      </div>
+    `);
+  }
+
+  function pickSoul(id) {
+    if (!S.u[id]) return;
+    AudioEngine.ensure();
+    AudioEngine.sfx('click');
+    S.selectedSoul = id;
+    saveState();
+    souls();
+  }
+
+  function upgrades() {
+    const cards = UPGRADES.map(u => {
+      const lvl = S.up[u.key] || 0;
+      const maxed = lvl >= u.max;
+      const cost = u.base + u.step * lvl;
+      const canBuy = !maxed && S.s >= cost;
+      return `
+        <div class="card">
+          <div class="card-title">
+            <span>${esc(u.name)}</span>
+            <span class="badge">${lvl}/${u.max}</span>
+          </div>
+          <div class="muted">${esc(u.desc)}</div>
+          <div class="bar-bg"><div class="bar-fill" style="width:${(lvl / u.max) * 100}%"></div></div>
+          <button class="btn sm ${canBuy ? 'gold' : ''}" ${canBuy ? '' : 'disabled'} onclick="UI.buyUpgrade('${u.key}')">
+            ${maxed ? 'Nível Máximo' : `Melhorar (${cost} almas)`}
+          </button>
+        </div>
+      `;
+    }).join('');
+
+    render(`
+      <div class="panel-head"><h2>Melhorias Permanentes</h2><span class="badge" style="color:var(--gold)">Almas: ${S.s}</span></div>
+      <div class="panel-body"><div class="card-grid">${cards}</div></div>
+      <div class="panel-foot"><span class="muted">Melhorias persistem entre todas as partidas.</span><button class="btn sm" onclick="UI.title()">Voltar</button></div>
+    `);
+  }
+
+  function buyUpgrade(key) {
+    AudioEngine.ensure();
+    const u = UPGRADES.find(x => x.key === key);
+    if (!u) return;
+    const lvl = S.up[key] || 0;
+    const cost = u.base + u.step * lvl;
+    if (lvl >= u.max || S.s < cost) return;
+    S.s -= cost;
+    S.up[key] = lvl + 1;
+    AudioEngine.sfx('item');
+    saveState();
+    upgrades();
+  }
+
+  function achievements() {
+    const done = Object.keys(S.a).length;
+    const rows = ACHIEVEMENTS.map((a, i) => {
+      const ok = Boolean(S.a[i]);
+      return `
+        <div class="card ${ok ? 'selected' : 'locked'}">
+          <div class="card-title">
+            <span>${ok ? '✔' : '·'} ${esc(a.name)}</span>
+            <span class="badge">+${a.reward} almas</span>
+          </div>
+          <div class="muted">${esc(a.desc)}</div>
+        </div>
+      `;
+    }).join('');
+    render(`
+      <div class="panel-head"><h2>Conquistas (${done}/${ACHIEVEMENTS.length})</h2><button class="btn sm" onclick="UI.title()">Voltar</button></div>
+      <div class="panel-body"><div class="card-grid">${rows}</div></div>
+    `);
+  }
+
+  function collections(tab = 'items') {
+    let content = '';
+    if (tab === 'items') {
+      const disc = Object.keys(S.codexItems).length;
+      content = `<div class="muted">Descobertos: ${disc}/${ITEMS.length}</div><div class="card-grid">` +
+        ITEMS.map((it, i) => {
+          const ok = Boolean(S.codexItems[i]);
+          const rar = RARITY_INFO[it.rarity];
+          return `
+            <div class="card ${ok ? '' : 'locked'}">
+              <div class="card-title">
+                <span class="${ok ? rar.cls : ''}">${ok ? esc(it.name) : '???'}</span>
+                <span class="badge ${ok ? rar.cls : ''}">${rar.label}</span>
+              </div>
+              <div class="muted">${ok ? esc(it.desc) : 'Encontre este artefato no Abismo para registrá-lo.'}</div>
+            </div>
+          `;
+        }).join('') + `</div>`;
+    } else if (tab === 'bosses') {
+      content = `<div class="card-grid">` + BOSSES.map(b => {
+        const k = S.bossKills[b.id] || 0;
+        return `
+          <div class="card ${k > 0 ? '' : 'locked'}">
+            <div class="card-title">
+              <span style="color:${b.c}">${k > 0 ? esc(b.name) : '???'}</span>
+              <span class="badge">Abates: ${k}</span>
+            </div>
+            <div class="muted">${esc(b.title)} · Vida Base ${b.h}</div>
+            <div class="lore-quote" style="font-size:12px">${k > 0 ? esc(b.intro) : 'Enfrente este guardião para revelar seu registro.'}</div>
+          </div>
+        `;
+      }).join('') + `</div>`;
+    } else if (tab === 'lore') {
+      const cnt = Object.keys(S.lore).length;
+      content = `<div class="muted">Memórias recuperadas: ${cnt}/${LORE.length}</div>` +
+        LORE.map(f => {
+          const ok = Boolean(S.lore[f.id]);
+          return `
+            <div class="card ${ok ? '' : 'locked'}">
+              <div class="card-title"><span>${ok ? esc(f.title) : `Fragmento ${f.id + 1} — Perdido`}</span></div>
+              <div class="${ok ? 'lore-quote' : 'muted'}">${ok ? esc(f.text) : 'Interaja com Monólitos e Salas Secretas para recuperar esta lembrança.'}</div>
+            </div>
+          `;
+        }).join('');
+    } else {
+      content = `<div class="muted">Sinergias descobertas: ${Object.keys(S.synergies).length}/${SYNERGIES.length}</div><div class="card-grid">` +
+        SYNERGIES.map(sy => {
+          const ok = Boolean(S.synergies[sy.id]);
+          return `
+            <div class="card ${ok ? 'selected' : 'locked'}">
+              <div class="card-title"><span style="color:var(--green)">${ok ? esc(sy.name) : 'Sinergia Oculta'}</span></div>
+              <div class="muted">${ok ? esc(sy.desc) : `Combine os artefatos necessários para despertar este efeito.`}</div>
+            </div>
+          `;
+        }).join('') + `</div>`;
+    }
+
+    render(`
+      <div class="panel-head"><h2>Coleções</h2><button class="btn sm" onclick="UI.title()">Voltar</button></div>
+      <div class="panel-body">
+        <div class="tabs">
+          <button class="tab ${tab==='items'?'active':''}" onclick="UI.collections('items')">Artefatos</button>
+          <button class="tab ${tab==='bosses'?'active':''}" onclick="UI.collections('bosses')">Chefes</button>
+          <button class="tab ${tab==='lore'?'active':''}" onclick="UI.collections('lore')">Memórias</button>
+          <button class="tab ${tab==='syn'?'active':''}" onclick="UI.collections('syn')">Sinergias</button>
+        </div>
+        ${content}
+      </div>
+    `);
+  }
+
+  function stats() {
+    const st = S.stats;
+    const hist = S.history.length
+      ? S.history.map(h => `
+          <div class="stat-row">
+            <span>${h.win ? '🏆 Vitória' : '💀 Derrota'} · ${esc(SOULS[h.soul]?.name || 'Alma')} · Andar ${h.floor}${h.endless ? '∞' : ''}</span>
+            <span class="muted">${h.kills} abates · ${h.items} itens · ${fmtTime(h.time)}</span>
+          </div>
+        `).join('')
+      : `<div class="muted">Nenhuma partida registrada ainda.</div>`;
+
+    render(`
+      <div class="panel-head"><h2>Estatísticas & Histórico</h2><button class="btn sm" onclick="UI.title()">Voltar</button></div>
+      <div class="panel-body">
+        <div class="card-grid">
+          <div class="card">
+            <div class="card-title">Combate & Exploração</div>
+            <div class="stat-row"><span>Partidas</span><strong>${st.runs}</strong></div>
+            <div class="stat-row"><span>Vitórias</span><strong style="color:var(--green)">${st.wins}</strong></div>
+            <div class="stat-row"><span>Derrotas</span><strong style="color:var(--accent)">${st.deaths}</strong></div>
+            <div class="stat-row"><span>Inimigos abatidos</span><strong>${st.kills}</strong></div>
+            <div class="stat-row"><span>Chefes derrotados</span><strong>${st.bosses}</strong></div>
+          </div>
+          <div class="card">
+            <div class="card-title">Maestria</div>
+            <div class="stat-row"><span>Almas totais ganhas</span><strong style="color:var(--gold)">${st.soulsEarned}</strong></div>
+            <div class="stat-row"><span>Passagens secretas</span><strong>${st.secrets}</strong></div>
+            <div class="stat-row"><span>Sinergias ativadas</span><strong>${st.synergies}</strong></div>
+            <div class="stat-row"><span>Melhor tempo de vitória</span><strong>${st.fastestWin ? fmtTime(st.fastestWin) : '--'}</strong></div>
+            <div class="stat-row"><span>Tempo total jogado</span><strong>${fmtTime(st.playtime)}</strong></div>
+          </div>
+        </div>
+        <div class="card"><div class="card-title">Últimas Partidas</div>${hist}</div>
+      </div>
+    `);
+  }
+
+  function settings(returnToPause = false) {
+    const c = S.cfg;
+    const backFn = returnToPause ? 'UI.pause()' : 'UI.title()';
+    render(`
+      <div class="panel-head"><h2>Configurações</h2><button class="btn sm" onclick="${backFn}">Voltar</button></div>
+      <div class="panel-body">
+        <div class="cfg-row"><label>Áudio Geral</label><button class="btn sm" onclick="S.cfg.mute=S.cfg.mute?0:1;AudioEngine.syncVolumes();saveState();UI.settings(${returnToPause})">${c.mute ? 'Silenciado' : 'Ligado'}</button></div>
+        <div class="cfg-row"><label>Volume da Música (${Math.round(c.musVol * 100)}%)</label><input type="range" min="0" max="100" value="${Math.round(c.musVol * 100)}" oninput="S.cfg.musVol=this.value/100;AudioEngine.syncVolumes();saveState();this.previousElementSibling.textContent='Volume da Música ('+this.value+'%)'"></div>
+        <div class="cfg-row"><label>Volume dos Efeitos (${Math.round(c.sfxVol * 100)}%)</label><input type="range" min="0" max="100" value="${Math.round(c.sfxVol * 100)}" oninput="S.cfg.sfxVol=this.value/100;AudioEngine.syncVolumes();saveState();this.previousElementSibling.textContent='Volume dos Efeitos ('+this.value+'%)'"></div>
+        <div class="cfg-row"><label>Vibração (Mobile)</label><button class="btn sm" onclick="S.cfg.vib=S.cfg.vib?0:1;saveState();UI.settings(${returnToPause})">${c.vib ? 'Ligada' : 'Desligada'}</button></div>
+        <div class="cfg-row"><label>Escala da Interface</label>
+          <select onchange="S.cfg.uiScale=parseFloat(this.value);applyCssConfig();saveState()">
+            <option value="0.9" ${c.uiScale===0.9?'selected':''}>Compacta (90%)</option>
+            <option value="1" ${c.uiScale===1?'selected':''}>Padrão (100%)</option>
+            <option value="1.15" ${c.uiScale===1.15?'selected':''}>Grande (115%)</option>
+          </select>
+        </div>
+        <div class="cfg-row"><label>Intensidade de Efeitos (VFX)</label>
+          <select onchange="S.cfg.vfx=parseInt(this.value);saveState()">
+            <option value="0" ${c.vfx===0?'selected':''}>Baixa</option>
+            <option value="1" ${c.vfx===1?'selected':''}>Média</option>
+            <option value="2" ${c.vfx===2?'selected':''}>Alta</option>
+          </select>
+        </div>
+        <div class="cfg-row"><label>Qualidade Gráfica & Luz</label>
+          <select onchange="S.cfg.gfx=parseInt(this.value);saveState()">
+            <option value="0" ${c.gfx===0?'selected':''}>Desempenho (Sem sombras)</option>
+            <option value="1" ${c.gfx===1?'selected':''}>Equilibrada</option>
+            <option value="2" ${c.gfx===2?'selected':''}>Completa (Luz colorida)</option>
+          </select>
+        </div>
+        <div class="cfg-row"><label>Controles Touch</label>
+          <select onchange="S.cfg.touchMode=this.value;Input.refreshTouchVisibility();saveState()">
+            <option value="auto" ${c.touchMode==='auto'?'selected':''}>Automático</option>
+            <option value="on" ${c.touchMode==='on'?'selected':''}>Sempre Visíveis</option>
+            <option value="off" ${c.touchMode==='off'?'selected':''}>Ocultos (Teclado)</option>
+          </select>
+        </div>
+        <div class="cfg-row"><label>Estilo do Joystick</label>
+          <select onchange="S.cfg.joyMode=this.value;Input.refreshTouchVisibility();saveState()">
+            <option value="float" ${c.joyMode==='float'?'selected':''}>Flutuante (Ao toque)</option>
+            <option value="fixed" ${c.joyMode==='fixed'?'selected':''}>Fixo nos cantos</option>
+          </select>
+        </div>
+        <div class="cfg-row"><label>Tamanho dos Controles Touch</label><input type="range" min="75" max="135" value="${Math.round(c.touchSize * 100)}" oninput="S.cfg.touchSize=this.value/100;applyCssConfig();Input.refreshTouchVisibility();saveState()"></div>
+        <div class="cfg-row"><label>Opacidade dos Controles Touch</label><input type="range" min="35" max="100" value="${Math.round(c.touchAlpha * 100)}" oninput="S.cfg.touchAlpha=this.value/100;applyCssConfig();saveState()"></div>
+        <div class="cfg-row"><label>Mirar com Mouse (Desktop)</label><button class="btn sm" onclick="S.cfg.mouseAim=S.cfg.mouseAim?0:1;saveState();UI.settings(${returnToPause})">${c.mouseAim ? 'Ligado' : 'Desligado'}</button></div>
+        ${!returnToPause ? `<div class="cfg-row"><label style="color:var(--accent)">Apagar Progresso Local</label><button class="btn sm primary" onclick="UI.confirmReset()">Reiniciar Save</button></div>` : ''}
+      </div>
+    `);
+  }
+
+  function confirmReset() {
+    render(`
+      <div class="panel-head"><h2>Apagar Tudo?</h2></div>
+      <div class="panel-body">
+        <p>Isso removerá permanentemente todas as almas, conquistas, memórias, melhorias e histórico salvos neste navegador.</p>
+        <div class="btn-grid">
+          <button class="btn primary" onclick="localStorage.removeItem('${SAVE_KEY}');localStorage.removeItem('${LEGACY_KEY}');S=defaultSave();saveState();applyCssConfig();toast('Progresso apagado.');UI.title()">Confirmar Exclusão</button>
+          <button class="btn" onclick="UI.settings()">Cancelar</button>
+        </div>
+      </div>
+    `);
+  }
+
+  function credits() {
+    render(`
+      <div class="panel-head"><h2>Créditos & Manual do Explorador</h2><button class="btn sm" onclick="UI.title()">Voltar</button></div>
+      <div class="panel-body">
+        <div class="card">
+          <div class="card-title">ABYSS — The Lost Soul: Definitive Edition</div>
+          <p class="muted">Roguelite sombrio em HTML5 Canvas 2D, pixel art procedural e áudio sintetizado via Web Audio API, preservando integralmente o universo, almas, itens e chefes originais.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">Controles</div>
+          <div class="stat-row"><span>Movimento</span><strong>WASD / Joystick Esquerdo</strong></div>
+          <div class="stat-row"><span>Ataque / Mira</span><strong>Setas (8 direções) / Joystick Direito</strong></div>
+          <div class="stat-row"><span>Dash (atravessa abismos!)</span><strong>Espaço / Botão Dash</strong></div>
+          <div class="stat-row"><span>Habilidade Ativa</span><strong>Q ou E / Botão Ativo</strong></div>
+          <div class="stat-row"><span>Interagir (Monólitos/Altares)</span><strong>F ou Enter / Botão Usar</strong></div>
+          <div class="stat-row"><span>Correr / Mapa / Pausa</span><strong>Shift · M/Tab · ESC/P</strong></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Segredos do Abismo</div>
+          <p class="muted">Observe paredes com rachaduras brilhantes e dispare contra elas para abrir Passagens Secretas. Quebre urnas para moedas extras e combine artefatos para despertar Sinergias.</p>
+        </div>
+      </div>
+    `);
+  }
+
+  function pause(tab = 'inv') {
+    if (!run) return;
+    pz = 1;
+    AudioEngine.setMood('explore');
+    Input.refreshTouchVisibility();
+    saveRunSnapshot();
+
+    const invHtml = P.inv.length
+      ? `<div class="card-grid">` + P.inv.map(id => {
+          const it = ITEMS[id]; const r = RARITY_INFO[it.rarity];
+          return `<div class="card"><div class="card-title"><span class="${r.cls}">${esc(it.name)}</span><span class="badge ${r.cls}">${r.label}</span></div><div class="muted">${esc(it.desc)}</div></div>`;
+        }).join('') + `</div>`
+      : `<div class="muted">Nenhum artefato coletado ainda nesta descida.</div>`;
+
+    const synHtml = P.syns.length
+      ? P.syns.map(id => `<div class="card selected"><div class="card-title" style="color:var(--green)">★ ${esc(SYNERGIES[id].name)}</div><div class="muted">${esc(SYNERGIES[id].desc)}</div></div>`).join('')
+      : `<div class="muted">Nenhuma sinergia ativa nesta partida.</div>`;
+
+    const mapHtml = `<div style="display:flex;flex-direction:column;align-items:center;gap:8px">
+      <canvas id="big-map" width="224" height="224" style="width:min(240px,70vw);background:#07040d;border:1px solid var(--border);image-rendering:pixelated"></canvas>
+      <div class="muted">Branco: atual · Dourado: tesouro · Verde: santuário · Laranja: desafio · Roxo: evento · Vermelho: chefe</div>
+    </div>`;
+
+    render(`
+      <div class="panel-head">
+        <h2>Pausa · Andar ${F} (${esc(SOULS[P.soulId].name)})</h2>
+        <button class="btn sm primary" onclick="UI.resume()">Continuar</button>
+      </div>
+      <div class="panel-body">
+        <div class="card">
+          <div class="stat-row"><span>Vida / Armadura</span><strong>${P.hp.toFixed(1)}/${P.mh} (+${P.ar} esc.)</strong></div>
+          <div class="stat-row"><span>Dano / Cadência / Crítico</span><strong>${calcPlayerDamage().toFixed(1)} · ${(1/calcFireRate()).toFixed(1)}/s · ${Math.round(P.cr*100)}%</strong></div>
+          <div class="stat-row"><span>Moedas / Almas / Abates</span><strong>$${P.co} · ${P.so} almas · ${kills}</strong></div>
+        </div>
+        <div class="tabs">
+          <button class="tab ${tab==='inv'?'active':''}" onclick="UI.pause('inv')">Artefatos (${P.inv.length})</button>
+          <button class="tab ${tab==='syn'?'active':''}" onclick="UI.pause('syn')">Sinergias (${P.syns.length})</button>
+          <button class="tab ${tab==='map'?'active':''}" onclick="UI.pause('map')">Mapa Completo</button>
+        </div>
+        ${tab === 'inv' ? invHtml : tab === 'syn' ? synHtml : mapHtml}
+      </div>
+      <div class="panel-foot">
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn sm" onclick="UI.settings(true)">Configurações</button>
+          <button class="btn sm" onclick="UI.toggleMute()">Som: ${S.cfg.mute ? 'Off' : 'On'}</button>
+          <button class="btn sm" onclick="saveRunSnapshot();UI.title()">Salvar e Sair</button>
+        </div>
+        <button class="btn primary" onclick="UI.resume()">Retomar Partida</button>
+      </div>
+    `);
+
+    if (tab === 'map') {
+      const bm = $('big-map');
+      if (bm) {
+        const bx = bm.getContext('2d');
+        const cs = 28;
+        for (const k in M) {
+          const r = M[k];
+          const adjV = D.some((d, i) => {
+            const nb = r.d[i] === 1 && Dungeon.rg(M, r.x + d[0], r.y + d[1]);
+            return nb && nb.v;
+          });
+          if (!r.v && !r.revealed && !P.mapAll && !(adjV && r.t !== 'x')) continue;
+          if (r.t === 'x' && !r.v && !r.revealed) continue;
+          const x = 14 + r.x * cs, y = 14 + r.y * cs;
+          bx.fillStyle = '#6b5b88';
+          if (r.d[3] === 1) bx.fillRect(x + 20, y + 9, 8, 4);
+          if (r.d[1] === 1) bx.fillRect(x + 9, y + 20, 4, 8);
+          bx.fillStyle = r === R ? '#ffffff' : (r.v ? (ROOM_COLORS[r.t] || '#8a7fa8') : '#322547');
+          bx.fillRect(x, y, 20, 20);
+          bx.strokeStyle = '#090510';
+          bx.strokeRect(x + 0.5, y + 0.5, 19, 19);
+        }
+      }
+    }
+  }
+
+  function resume() {
+    if (!run) return;
+    pz = 0;
+    close();
+    Input.refreshTouchVisibility();
+    AudioEngine.setMood(R && R.t === 'b' && !R.cl ? 'boss' : R && !R.cl && E.length ? 'combat' : 'explore');
+  }
+
+  function showLoreModal(frag) {
+    if (!run) return;
+    pz = 1;
+    Input.refreshTouchVisibility();
+    render(`
+      <div class="panel-head"><h2>${esc(frag.title)}</h2></div>
+      <div class="panel-body">
+        <div class="lore-quote">${esc(frag.text)}</div>
+        <p class="muted">Memórias descobertas: ${Object.keys(S.lore).length}/${LORE.length}</p>
+      </div>
+      <div class="panel-foot"><span></span><button class="btn primary" onclick="UI.resume()">Continuar</button></div>
+    `);
+  }
+
+  function showEndScreen(win) {
+    const bonus = win ? 25 : 0;
+    const soul = SOULS[P.soulId];
+    render(`
+      <div class="title-hero">
+        <h2 style="font-size:26px;letter-spacing:3px;color:${win ? 'var(--gold)' : 'var(--accent)'}">
+          ${win ? 'ALMA LIBERTADA!' : 'A ALMA SE PERDEU…'}
+        </h2>
+        <p class="muted" style="margin-top:4px">${win ? 'Você rompeu o véu do Abismo.' : 'As profundezas reclamaram mais um eco.'}</p>
+      </div>
+      <div class="panel-body">
+        <div class="card">
+          <div class="stat-row"><span>Alma utilizada</span><strong>${esc(soul.name)}</strong></div>
+          <div class="stat-row"><span>Andar alcançado</span><strong>${F}${endlessMode ? ' (Infinito)' : '/3'}</strong></div>
+          <div class="stat-row"><span>Inimigos abatidos</span><strong>${kills}</strong></div>
+          <div class="stat-row"><span>Artefatos / Sinergias</span><strong>${P.inv.length} · ${P.syns.length}</strong></div>
+          <div class="stat-row"><span>Tempo de partida</span><strong>${fmtTime(runTime)}</strong></div>
+          <div class="stat-row"><span>Almas obtidas</span><strong style="color:var(--gold)">+${P.so + bonus} (Total: ${S.s})</strong></div>
+        </div>
+        <div class="btn-grid">
+          <button class="btn primary" onclick="startNewRun(S.selectedSoul, ${endlessMode ? 'true' : 'false'})">Jogar Novamente</button>
+          <button class="btn" onclick="UI.souls()">Trocar de Alma</button>
+        </div>
+        ${win ? `<button class="btn gold" onclick="startNewRun(S.selectedSoul, true)">∞ Entrar na Descida Infinita (Andar 4+)</button>` : ''}
+        <button class="btn" onclick="UI.title()">Menu Principal</button>
+      </div>
+    `, true);
+  }
+
+  return {
+    title, close, souls, pickSoul, upgrades, buyUpgrade,
+    achievements, collections, stats, settings, confirmReset,
+    credits, pause, resume, toggleMute, showLoreModal, showEndScreen
+  };
+})();
+
+/* ============================================================================
+   12. MAIN LOOP & BOOTSTRAP
+   ============================================================================ */
+let lastFrame = 0;
+function loop(ts) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (ts - lastFrame) / 1000 || 0.016);
+  lastFrame = ts;
+
+  AudioEngine.updateMusic();
+
+  if (run && !pz) {
+    updateGame(dt);
+    Input.updateTouchUIState();
+    Renderer.drawGameScene();
+  } else if (run && pz) {
+    Renderer.drawGameScene();
+  } else {
+    tm += dt;
+    Renderer.drawTitleScene(dt);
+  }
+}
+
+function boot() {
+  loadSave();
+  applyCssConfig();
+  Input.init();
+  UI.title();
+  if (saveRecovered) {
+    toast('Dados corrompidos detectados e recuperados com segurança.', 'rare');
+  }
+  requestAnimationFrame(loop);
+}
+
+boot();
+</script>
+</body>
+</html>
