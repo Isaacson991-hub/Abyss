@@ -138,8 +138,8 @@ function sanitizeSave(raw) {
   if (raw.bossKills && typeof raw.bossKills === 'object') {
     for (let i = 0; i < TOTAL_FLOORS; i++) if (raw.bossKills[i]) base.bossKills[i] = Math.floor(N(raw.bossKills[i], 0, 0, 999999));
   }
-  for (const key of ['codexItems', 'lore', 'synergies', 'npcsMet', 'choices', 'codexChars', 'codexNpcs', 'endingsSeen', 'memories']) {
-    if (raw[key] && typeof raw[key] === 'object') for (const k in raw[key]) if (raw[key][k]) base[key][k] = 1;
+  for (const key of ['codexItems', 'lore', 'synergies', 'npcsMet', 'choices', 'codexChars', 'codexNpcs', 'endingsSeen', 'memories', 'discoveries']) {
+    if (raw[key] && typeof raw[key] === 'object') for (const k in raw[key]) if (raw[key][k]) base[key][String(k).slice(0, 64)] = 1;
   }
   if (raw.codexEnemies && typeof raw.codexEnemies === 'object') {
     for (const k in raw.codexEnemies) {

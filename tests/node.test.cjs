@@ -243,19 +243,25 @@ const log = (name, ok, extra = '') => console.log((ok ? 'PASS ' : 'FAIL ') + nam
       for (const t of ['inv', 'eq', 'attrs', 'tal', 'syn', 'quest', 'map']) { UI.pause(t); pz = 1; if (document.getElementById('m').innerHTML.length < 200) out.errs.push('pause tab empty ' + t); }
       for (const t of ['items', 'best', 'bosses', 'lore', 'npc', 'ends', 'syn']) { UI.collections(t); if (document.getElementById('m').innerHTML.length < 200) out.errs.push('collection empty ' + t); }
       const base = JSON.stringify(S);
-      const mk = (fn) => {
+      const mk = (fn, soul = 0) => {
         S = sanitizeSave(JSON.parse(base));
         S.endingsSeen = {}; S.modes.abyss = 1; S.endlessUnlocked = 1; run = 1; pz = 1; F = 24; runMode = 'normal'; runNg = 0;
-        P = createFreshPlayer(0); P.choices = []; S.choices = {}; S.lore = {}; S.bossKills = {}; S.factions = { cinzeiros: 0, custodia: 0, hereges: 0, semnome: 0 };
+        P = createFreshPlayer(soul); P.choices = []; S.choices = {}; S.lore = {}; S.bossKills = {}; S.factions = { cinzeiros: 0, custodia: 0, hereges: 0, semnome: 0 };
         fn(); const ed = computeEnding(); triggerVictory(); S.endingsSeen = S.endingsSeen || {}; return ed.title;
       };
+      // 13 individual soul endings (one per soul)
+      for (let sid = 0; sid < 13; sid++) {
+        try { out.endings['soul_' + sid] = mk(() => {}, sid); } catch (e) { out.errs.push('ending soul ' + sid + ': ' + e.message); }
+      }
+      // legacy conditions still resolve to a valid soul ending without errors
       const tests = {
         farol: () => {}, coroa: () => { P.choices.push('keep_crown'); }, trono: () => { P.choices.push('take_throne'); },
         fome: () => { P.choices.push('embrace_famine'); }, cinzas: () => { S.factions.cinzeiros = 40; },
         vigilia: () => { P.choices.push('vow_vigil'); S.factions.custodia = 30; }, semnome: () => { P.choices.push('reject_light'); S.factions.semnome = 20; },
         verdade: () => { for (let i = 0; i < LORE.length; i++) S.lore[i] = 1; for (let i = 0; i < 24; i++) S.bossKills[i] = 1; }
       };
-      for (const k in tests) { try { out.endings[k] = mk(tests[k]); } catch (e) { out.errs.push('ending ' + k + ': ' + e.message); } }
+      out.legacyEndings = {};
+      for (const k in tests) { try { out.legacyEndings[k] = mk(tests[k], 0); } catch (e) { out.errs.push('legacy ending ' + k + ': ' + e.message); } }
       try { UI.showEndScreen(false); } catch (e) { out.errs.push('showEndScreen false: ' + e.message); }
       S = sanitizeSave(JSON.parse(JSON.stringify(S)));
       startNewRun(0, false, 'normal'); pz = 1;
@@ -279,7 +285,8 @@ const log = (name, ok, extra = '') => console.log((ok ? 'PASS ' : 'FAIL ') + nam
     return out;
   })()`);
   const endVals = Object.values(r.endings);
-  log('npc/quests/endings/modes', r.errs.length === 0 && r.npcs === 8 && r.npcOpts >= 15 && endVals.length === 8 && new Set(endVals).size === 8, JSON.stringify(r));
+  const legacyOk = Object.values(r.legacyEndings || {}).every(t => t === endVals[0]);
+  log('npc/quests/endings/modes', r.errs.length === 0 && r.npcs === 8 && r.npcOpts >= 15 && endVals.length === 13 && new Set(endVals).size === 13 && legacyOk, JSON.stringify({ errs: r.errs, npcs: r.npcs, npcOpts: r.npcOpts, unique: new Set(endVals).size, total: endVals.length, legacyOk, death: r.death }));
 
   // F. live rAF loop with keyboard input
   ev(`S = defaultSave(); S.modes.nightmare = 1; startNewRun(2, false, 'nightmare');`);
@@ -440,6 +447,303 @@ const log = (name, ok, extra = '') => console.log((ok ? 'PASS ' : 'FAIL ') + nam
   // mobile: UI.souls renders without error
   r = ev(`(function(){ UI.souls(); return { len: document.getElementById('m').innerHTML.length }; })()`);
   log('souls mobile/ui', r.len > 200, JSON.stringify(r));
+
+  // ================= PHASE 9: DEFINITIVE SOULS EXPANSION TESTS =================
+
+  // 1. 13 individual endings: unique structure, scenes, dialogue, consequences, memories
+  r = ev(`(function(){
+    const out = { errs: [], count: SOUL_ENDINGS.length };
+    try {
+      if (out.count !== 13) out.errs.push('ending count ' + out.count);
+      const ids = new Set(), titles = new Set(), bodies = new Set(), subs = new Set(), cons = new Set(), memIds = new Set();
+      for (const e of SOUL_ENDINGS) {
+        ids.add(e.id); titles.add(e.title); subs.add(e.subtitle); cons.add(e.consequence);
+        bodies.add((e.body || []).join('|')); memIds.add(e.memory.id);
+        if (!e.body || e.body.length < 2) out.errs.push('ending body short ' + e.id);
+        if (!e.dialogue || e.dialogue.length < 2) out.errs.push('ending dialogue short ' + e.id);
+        if (!e.consequence || !e.worldLine) out.errs.push('ending consequence missing ' + e.id);
+        if (!e.memory || !e.memory.title || !e.memory.text) out.errs.push('ending memory missing ' + e.id);
+        if (!e.music || e.music.length < 3) out.errs.push('ending music missing ' + e.id);
+        if (typeof e.draw !== 'function') out.errs.push('ending draw missing ' + e.id);
+        try { const cv = mkCanvas(160, 70), g = cv.getContext('2d'); e.draw(g, 0.7, 160, 70); } catch (ex) { out.errs.push('ending draw fail ' + e.id + ': ' + ex.message); }
+      }
+      if (ids.size !== 13 || titles.size !== 13 || bodies.size !== 13 || subs.size !== 13 || cons.size !== 13 || memIds.size !== 13) out.errs.push('endings not unique');
+      if (SOUL_ENDINGS[0].soul !== 0 || !SOUL_ENDINGS[0].body.join(' ').includes('HOLLOW')) out.errs.push('HOLLOW ending lacks importance');
+      if (SOUL_ENDINGS[0].memoryId === SOUL_ENDINGS[12].memoryId) out.errs.push('ending memory map dupe');
+    } catch (e) { out.errs.push('EX: ' + e.message); }
+    return out;
+  })()`);
+  log('endings: 13 unique soul endings', r.errs.length === 0 && r.count === 13, JSON.stringify(r));
+
+  // 2. Ending unlock conditions + persistence + memory discovery + ending screen
+  r = ev(`(function(){
+    const out = { errs: [], unlocked: 0, memories: 0, screenOk: 0, recordsKept: false };
+    try {
+      for (let sid = 0; sid < 13; sid++) {
+        S = defaultSave(); run = 1; pz = 1; F = 24; runMode = 'normal'; runNg = 0; runTime = 10; kills = 5;
+        P = createFreshPlayer(sid); P.choices = []; P.so = 12; S.b = 23; S.modes.abyss = 1;
+        triggerVictory();
+        const ed = SOUL_ENDINGS[sid];
+        if (endingUnlocked(sid)) out.unlocked++;
+        if (!S.endingsSeen[ed.id]) out.errs.push('ending not recorded ' + ed.id);
+        for (let o = 0; o < 13; o++) {
+          if (o !== sid && endingUnlocked(o)) out.errs.push('ending leaked to other soul ' + sid + '->' + o);
+        }
+        if (S.memories[ed.memoryId]) out.memories++;
+        if (endingsUnlockedCount() !== 1) out.errs.push('ending count per run ' + endingsUnlockedCount());
+        if (!document.getElementById('m').innerHTML.includes(ed.title)) out.errs.push('ending screen missing title ' + sid);
+        out.screenOk++;
+        const sv = sanitizeSave(JSON.parse(localStorage.getItem(SAVE_KEY)));
+        if (!sv.endingsSeen[ed.id] || !sv.memories[ed.memoryId]) out.errs.push('ending not persisted ' + sid);
+        // accumulate all endings to verify the 13/13 gallery count
+        for (let j = 0; j <= sid; j++) S.endingsSeen[SOUL_ENDINGS[j].id] = 1;
+      }
+      if (out.unlocked !== 13 || out.memories !== 13) out.errs.push('unlocks=' + out.unlocked + ' mem=' + out.memories);
+      S.endingsSeen = {}; for (const e of SOUL_ENDINGS) S.endingsSeen[e.id] = 1;
+      if (endingsUnlockedCount() !== 13) out.errs.push('ending count ' + endingsUnlockedCount());
+      out.recordsKept = true;
+    } catch (e) { out.errs.push('EX: ' + e.message); }
+    return out;
+  })()`);
+  log('endings: unlock conditions & persistence', r.errs.length === 0 && r.unlocked === 13 && r.memories === 13 && r.screenOk === 13, JSON.stringify(r));
+
+  // 3. Relic-soul interactions: reactions, bonds, cursed relics, memory reveals
+  r = ev(`(function(){
+    const out = { errs: [], bonds: 0, bondEffects: 0, cursed: 0, memReveals: 0, reactions: 0 };
+    try {
+      if (SOUL_RELIC_BONDS.length !== 13) out.errs.push('bonds ' + SOUL_RELIC_BONDS.length);
+      if (RELIC_SOUL_REACTIONS.length !== 13) out.errs.push('reactions ' + RELIC_SOUL_REACTIONS.length);
+      if (CURSED_RELIC_IDS.length < 3) out.errs.push('cursed list');
+      for (let sid = 0; sid < 13; sid++) {
+        S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 }; run = 1; pz = 1; F = 3; runMode = 'normal'; runNg = 0;
+        P = createFreshPlayer(sid); P.x = 100; P.y = 80;
+        const bond = SOUL_RELIC_BONDS.find(b => b.soul === sid);
+        if (!bond) { out.errs.push('no bond for soul ' + sid); continue; }
+        const statSum = () => (P.dm||0) + (P.pc||0)*10 + (P.mh||0)*3 + (P.cr||0)*50 + (P.ar||0)*4 + (P.sp||0)*0.3 + (P.maxAmmo||0)*2 + (P.hm||0)*5 + (P.mu||0)*4 + (P.ch||0) + (P.ra||0)*10 + (P.corr||0)*-1;
+        const before = statSum();
+        for (const rid of bond.relics) giveRelic(rid);
+        if (P._bonds && P._bonds[bond.id]) out.bonds++;
+        if (statSum() !== before) out.bondEffects++;
+        if (!S.discoveries[bond.id]) out.errs.push('bond discovery missing ' + bond.id);
+        if (S.discoveries['react_' + sid + '_' + bond.relics[0]]) out.reactions++;
+        const cBefore = statSum();
+        giveRelic(22);
+        if (S.discoveries['curse_' + sid + '_22']) out.cursed++;
+        if (statSum() === cBefore) out.errs.push('cursed relic no effect soul ' + sid);
+        const trig = RELIC_MEMORY_TRIGGERS.find(m => m.soul === sid);
+        for (const rid of trig.relics) giveRelic(rid);
+        const mem = RELIC_MEMORIES[trig.mem];
+        if (S.memories[mem.id]) out.memReveals++;
+        else out.errs.push('memory not revealed soul ' + sid + ' mem ' + mem.id);
+      }
+      if (out.bonds !== 13 || out.bondEffects !== 13 || out.cursed !== 13 || out.memReveals !== 13) out.errs.push('counts ' + JSON.stringify(out));
+      const sv = sanitizeSave(JSON.parse(localStorage.getItem(SAVE_KEY)));
+      const keys = Object.keys(S.discoveries || {});
+      if (!keys.length || !keys.every(k => sv.discoveries[k])) out.errs.push('discoveries not persisted');
+      const l0 = reactionFor(0, 0), l6 = reactionFor(6, 22), lo = reactionFor(3, 17);
+      if (l0 === l6 || l0 === lo) out.errs.push('reactions not soul-specific');
+    } catch (e) { out.errs.push('EX: ' + e.message + ' @ ' + String(e.stack || '').split('\\n')[1]); }
+    return out;
+  })()`);
+  log('relic-soul: reactions, bonds, curses, memories', r.errs.length === 0 && r.bonds === 13 && r.bondEffects === 13 && r.cursed === 13 && r.memReveals === 13, JSON.stringify(r));
+
+  // 4. Hidden combinations -> rare transformations, gated by soul
+  r = ev(`(function(){
+    const out = { errs: [], combos: HIDDEN_COMBOS.length, transformed: 0, wrongSoulBlocked: 0, persisted: 0 };
+    try {
+      for (const c of HIDDEN_COMBOS) {
+        S = defaultSave(); run = 1; pz = 1; F = 5; runMode = 'normal'; runNg = 0;
+        P = createFreshPlayer(c.soul); P.x = 100; P.y = 80;
+        const statSum = () => (P.dm || 0) + (P.ar || 0) * 5 + (P.mh || 0) * 3 + (P.pc || 0) * 4 + (P.cr || 0) * 30 + (P.mu || 0) * 4 + (P.hm || 0) * 4 + (P.po || 0) * 5 + (P.mk || 0) * 5 + (P.vm || 0) * 20;
+        const before = statSum();
+        for (const rid of c.relics) giveRelic(rid);
+        if (P._transform === c.name) out.transformed++;
+        else out.errs.push('combo not applied ' + c.id);
+        if (!S.discoveries[c.id]) out.errs.push('combo discovery missing ' + c.id);
+        if (statSum() <= before) out.errs.push('combo no stat effect ' + c.id);
+        const sv = sanitizeSave(JSON.parse(localStorage.getItem(SAVE_KEY)));
+        if (sv.discoveries[c.id]) out.persisted++;
+        const other = (c.soul + 1) % 13;
+        S = defaultSave(); run = 1; pz = 1;
+        P = createFreshPlayer(other);
+        for (const rid of c.relics) giveRelic(rid);
+        if (!P._transform && !S.discoveries[c.id]) out.wrongSoulBlocked++;
+        else out.errs.push('combo leaked to wrong soul ' + c.id + ' -> ' + other);
+      }
+      if (out.combos < 6 || out.transformed !== out.combos || out.wrongSoulBlocked !== out.combos || out.persisted !== out.combos) out.errs.push('combo counts');
+    } catch (e) { out.errs.push('EX: ' + e.message + ' @ ' + String(e.stack || '').split('\\n')[1]); }
+    return out;
+  })()`);
+  log('relic-soul: hidden combinations', r.errs.length === 0 && r.combos >= 6 && r.transformed === r.combos && r.wrongSoulBlocked === r.combos, JSON.stringify(r));
+
+  // 5. Save migration & compatibility: old saves without discoveries/endings memory
+  r = ev(`(function(){
+    const out = { errs: [] };
+    try {
+      const old1 = { ver: 3, s: 12, b: 4, u: [1, 1, 0, 0, 0, 0], selectedSoul: 1, stats: { runs: 3 }, cfg: defaultCfg(), endingsSeen: { fim_hollow: 1 }, memories: { end_0: 1 }, discoveries: { bond_hollow: 1 } };
+      const sv1 = sanitizeSave(old1);
+      if (sv1.u.length !== 13) out.errs.push('u len');
+      if (!sv1.endingsSeen.fim_hollow || !sv1.memories.end_0 || !sv1.discoveries.bond_hollow) out.errs.push('old migration lost data');
+      const old2 = { ver: 2, s: 1, b: 1, stats: 'bad', cfg: null };
+      const sv2 = sanitizeSave(old2);
+      if (!sv2.discoveries || typeof sv2.discoveries !== 'object') out.errs.push('discoveries default missing');
+      if (!Array.isArray(sv2.u) || sv2.u.length !== 13) out.errs.push('u default wrong');
+      const bad = sanitizeSave({ discoveries: { ['x'.repeat(200)]: 1, evil: 'yes' }, endingsSeen: { z: 1 } });
+      const keys = Object.keys(bad.discoveries || {});
+      if (!keys.length || keys.some(k => k.length > 64)) out.errs.push('discoveries key clamp failed');
+      S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 };
+      run = 1; pz = 1; startNewRun(0, false, 'normal'); pz = 0; run = 1;
+      S.discoveries['test_disc'] = 1; saveRunSnapshot();
+      const parsed = JSON.parse(localStorage.getItem(SAVE_KEY));
+      const sv3 = sanitizeSave(parsed);
+      if (!sv3.discoveries.test_disc) out.errs.push('discovery lost in full save');
+      if (!sv3.activeRun) out.errs.push('active run lost');
+    } catch (e) { out.errs.push('EX: ' + e.message); }
+    return out;
+  })()`);
+  log('save migration & compatibility', r.errs.length === 0, JSON.stringify(r));
+
+  // 6. Combat / abilities / boss phase FX / rendering for all 13 souls + 24 regions
+  r = ev(`(function(){
+    const out = { errs: [], soulsRun: 0, hollowNoActive: false, bossFx: 0, regionsDrawn: 0, soulFrames: 0 };
+    try {
+      for (let sid = 0; sid < 13; sid++) {
+        S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 };
+        pz = 1; startNewRun(sid, false, 'normal', 100 + sid); pz = 1;
+        P.ch = 9; P.iv = 1;
+        const chBefore = P.ch, ch0 = chBefore;
+        triggerActive();
+        if (sid === 0) out.hollowNoActive = (P.ch === ch0);
+        for (let k = 0; k < 40; k++) {
+          P.iv = 0.2; P.hp = Math.max(P.hp, 2);
+          const dx = Math.cos(k * 0.3), dy = Math.sin(k * 0.3);
+          P.aimX = dx; P.aimY = dy; P.dx = dx; P.dy = dy; P.cd = 0;
+          if (k % 5 === 0) firePlayer(dx, dy);
+          updateGame(1 / 60);
+          if (!isFinite(P.hp) || !isFinite(P.dm)) { out.errs.push('NaN stats soul ' + sid); break; }
+        }
+        Renderer.drawGameScene();
+        const pcv = mkCanvas(264, 312), pg = pcv.getContext('2d');
+        SoulArt.drawPortrait(pg, sid, 264, 312, 1.3, true);
+        SoulArt.drawPortrait(pg, sid, 264, 312, 1.3, false);
+        out.soulFrames++;
+        out.soulsRun++;
+      }
+      if (!out.hollowNoActive) out.errs.push('HOLLOW used an active ability');
+      S = defaultSave(); pz = 1; startNewRun(0, false, 'normal', 77); pz = 1;
+      F = 24;
+      const boss = mkBoss(24); boss.z = 0; boss.hp = boss.mh * 0.95; E.length = 0; E.push(boss);
+      FX.list.length = 0;
+      updateGame(1 / 60);
+      boss.hp = boss.mh * 0.5; boss.tm = 0;
+      for (let k = 0; k < 12; k++) { P.iv = 0.2; P.hp = 50; updateGame(1 / 60); }
+      boss.hp = boss.mh * 0.2; boss.tm = 0;
+      for (let k = 0; k < 12; k++) { P.iv = 0.2; P.hp = 50; updateGame(1 / 60); }
+      boss.hp = boss.mh * 0.05; boss.tm = 0;
+      for (let k = 0; k < 12; k++) { P.iv = 0.2; P.hp = 50; updateGame(1 / 60); }
+      out.bossPhase = boss.ph;
+      out.bossFx = FX.list.filter(f => f.type === 'bossphase').length;
+      Renderer.drawGameScene();
+      if (boss.ph < 3) out.errs.push('boss did not reach phase 4: ' + boss.ph);
+      if (out.bossFx < 1) out.errs.push('no boss phase FX');
+      for (let f = 1; f <= 24; f++) {
+        F = f; const nm = Dungeon.genFloor(f); M = {}; for (const k in nm) M[k] = nm[k];
+        const st = M['3,3']; enterRoom(st, (st.w * 16) / 2, (st.h * 16) / 2); pz = 1;
+        FX.add('ring', P.x, P.y, { col: '#ffd24a', r: 30 }); FX.update(0.05);
+        try { Renderer.drawGameScene(); out.regionsDrawn++; } catch (e) { out.errs.push('draw region ' + f + ': ' + e.message); }
+      }
+    } catch (e) { out.errs.push('EX: ' + e.message + ' @ ' + String(e.stack || '').split('\\n')[1]); }
+    return out;
+  })()`);
+  log('combat/boss phases/FX/rendering (13 souls, 24 regions)', r.errs.length === 0 && r.soulsRun === 13 && r.regionsDrawn === 24 && r.soulFrames === 13 && r.bossPhase === 3 && r.bossFx >= 1, JSON.stringify(r));
+
+  // 7. UI navigation: Soul Shrine (unlocked/locked/HOLLOW), galleries, ending cinema
+  r = ev(`(function(){
+    const out = { errs: [], soulViews: 0, tabs: 0, endingScenes: 0, lockedMystery: false, hollowIncomplete: false, cssOk: false };
+    try {
+      S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 };
+      for (let i = 0; i < 13; i++) S.u[i] = 1;
+      S.selectedSoul = 0; S.endingsSeen = {}; S.discoveries = { bond_hollow: 1, tr_hollow: 1 };
+      UI.title();
+      if (!document.getElementById('m').innerHTML.includes('Dificuldade')) out.errs.push('title missing difficulty');
+      if (!document.getElementById('m').innerHTML.includes('13')) out.errs.push('title ending counter missing');
+      for (let i = 0; i < 13; i++) {
+        S.selectedSoul = i; UI.souls();
+        const html = document.getElementById('m').innerHTML;
+        if (!html.includes(SOULS[i].name)) out.errs.push('soul missing in shrine ' + i);
+        if (!html.includes('soul-portrait')) out.errs.push('portrait missing ' + i);
+        if (!html.includes('ability-card')) out.errs.push('ability card missing ' + i);
+        if (!html.includes('attr-row')) out.errs.push('attr bars missing ' + i);
+        out.soulViews++;
+        if (i === 0) out.hollowIncomplete = html.includes('SEM HABILIDADE') && html.includes('— (nenhuma)') && html.includes('soul-hero hollow');
+      }
+      UI.pickSoul(0);
+      if (S.selectedSoul !== 0) out.errs.push('pickSoul failed');
+      S.u[5] = 0; S.selectedSoul = 4; UI.souls();
+      const lockHtml = document.getElementById('m').innerHTML;
+      if (lockHtml.includes('???') && lockHtml.includes('Lacrada') && lockHtml.includes(SOULS[5].unlockText) && !lockHtml.includes(SOULS[5].hist) && !lockHtml.includes(SOULS[5].passiveDesc)) out.lockedMystery = true;
+      S.u[5] = 1;
+      for (const t of ['items', 'relics', 'best', 'bosses', 'lore', 'npc', 'ends', 'disc', 'syn']) {
+        UI.collections(t);
+        const html = document.getElementById('m').innerHTML;
+        if (html.length < 300) out.errs.push('collection empty ' + t);
+        if (t === 'ends' && !html.includes('/13')) out.errs.push('ends gallery counter');
+        if (t === 'relics' && !html.includes('Pavio Longo')) out.errs.push('relics codex missing');
+        if (t === 'disc' && !html.includes('VÍNCULOS')) out.errs.push('discoveries missing');
+        out.tabs++;
+      }
+      UI.stats(); UI.credits(); UI.achievements(); UI.upgrades(); UI.settings();
+      S.endingsSeen = {}; S.endingsSeen[SOUL_ENDINGS[3].id] = 1;
+      UI.collections('ends');
+      if (!document.getElementById('m').innerHTML.includes(SOUL_ENDINGS[3].title)) out.errs.push('ending title missing in gallery');
+      UI.showEndingScene(3);
+      if (!document.getElementById('m').innerHTML.includes(SOUL_ENDINGS[3].title) || !document.getElementById('end-cine')) out.errs.push('ending scene missing');
+      out.endingScenes++;
+      run = 1; pz = 1; P = createFreshPlayer(3); F = 24; lastEnding = SOUL_ENDINGS[3]; lastEndingNew = true;
+      S.endingsSeen[SOUL_ENDINGS[3].id] = 1;
+      UI.showEndScreen(true);
+      const endHtml = document.getElementById('m').innerHTML;
+      if (!endHtml.includes(SOUL_ENDINGS[3].title) || !endHtml.includes('end-cine') || !endHtml.includes('Consequência para o mundo')) out.errs.push('ending screen incomplete');
+      out.endingScenes++;
+      const css = (document.getElementById('abyss-ui3-css') || {}).textContent || '';
+      out.cssOk = css.includes('.soul-shrine') && css.includes('@media (max-width:640px)') && css.includes('.ending-title') && css.includes('grid-template-columns');
+      if (!out.cssOk) out.errs.push('ui3 css missing');
+    } catch (e) { out.errs.push('EX: ' + e.message + ' @ ' + String(e.stack || '').split('\\n')[1]); }
+    return out;
+  })()`);
+  log('ui: soul shrine, galleries, ending cinema', r.errs.length === 0 && r.soulViews === 13 && r.tabs === 9 && r.endingScenes === 2 && r.lockedMystery && r.hollowIncomplete && r.cssOk, JSON.stringify(r));
+
+  // 8. Mobile layout constraints & pixel art coverage
+  r = ev(`(function(){
+    const out = { errs: [], touchShader: false };
+    try {
+      const vp = document.querySelector('meta[name=viewport]').getAttribute('content');
+      if (!vp.includes('width=device-width') || !vp.includes('user-scalable=no')) out.errs.push('viewport meta');
+      const html = document.documentElement.outerHTML;
+      if (!html.includes('touch-action:none')) out.errs.push('touch-action none missing');
+      if (!html.includes('overscroll-behavior:none')) out.errs.push('overscroll missing');
+      if (!html.includes('image-rendering:pixelated')) out.errs.push('pixelated rendering missing');
+      const sprites = new Set(SOULS.map(s => s.sprite));
+      if (sprites.size !== 13) out.errs.push('soul sprites not unique');
+      const cv = mkCanvas(22, 22), g = cv.getContext('2d');
+      for (let i = 0; i < 13; i++) {
+        for (let pose = 0; pose < 5; pose++) { PIX.soulFrame(i, pose, false); PIX.soulFrame(i, pose, true); }
+        PIX.drawSoul(g, i, 0, 0.5, false);
+      }
+      if (PIX.PAL.length !== 13) out.errs.push('soul palettes');
+      if (PIX.BOSS_LOOK.length !== 24) out.errs.push('boss looks ' + PIX.BOSS_LOOK.length);
+      for (let b = 0; b < 24; b++) { PIX.drawBossIdentity(g, b, 3, 11, 11, 20, false, '#c0392b', '#fff', 1.2); }
+      if (PIX.REGION_KIND.length !== 24) out.errs.push('region kinds');
+      S.cfg.touchMode = 'on'; Input.refreshTouchVisibility();
+      const touchShown = !document.getElementById('touch-ui').classList.contains('hidden');
+      out.touchShader = touchShown;
+      UI.souls();
+      const shrineHtml = document.getElementById('m').innerHTML;
+      if (!shrineHtml.includes('soul-shrine') || !shrineHtml.includes('soul-list')) out.errs.push('soul shrine layout missing');
+    } catch (e) { out.errs.push('EX: ' + e.message); }
+    return out;
+  })()`);
+  log('mobile constraints & pixel-art coverage', r.errs.length === 0 && r.touchShader === true, JSON.stringify(r));
 
   const finalErrors = extraErr();
   const filtered = finalErrors.filter(e => !e.includes('Not implemented: window.scrollTo'));

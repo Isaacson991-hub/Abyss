@@ -474,6 +474,7 @@ const defaultSave = () => ({
   npcsMet: {},
   endingsSeen: {},
   memories: {},
+  discoveries: {},
   modes: { normal: 1, hard: 1, nightmare: 0, abyss: 0 },
   lastMode: 'normal',
   ngPlus: 0,
@@ -586,6 +587,9 @@ function sanitizeSave(raw) {
   }
   if (raw.memories && typeof raw.memories === 'object') {
     for (const k in raw.memories) if (raw.memories[k]) base.memories[k] = 1;
+  }
+  if (raw.discoveries && typeof raw.discoveries === 'object') {
+    for (const k in raw.discoveries) if (raw.discoveries[k]) base.discoveries[String(k).slice(0, 64)] = 1;
   }
   if (raw.lore && typeof raw.lore === 'object') {
     for (const k in raw.lore) if (raw.lore[k]) base.lore[k] = 1;
@@ -1564,35 +1568,35 @@ const SOULS = [
     activeId: -1
   },
   {
-    id: 1, name: 'Sombra', sprite: 'soul_sombra', col: '#7fd1e8', eye: '#ffffff',
+    id: 1, name: 'THE WRETCHED', sprite: 'soul_sombra', col: '#7fd1e8', eye: '#ffffff',
     mod: { sp: 22, mh: -2, cr: 0.08 }, unlockText: 'Derrote o 1º chefe (Carcereiro)',
     passiveName: 'Passo Fantasma',
     passiveDesc: 'Dash 35% mais rápido para recarregar e fere inimigos ao atravessá-los.',
     activeId: 3
   },
   {
-    id: 2, name: 'Brasa', sprite: 'soul_brasa', col: '#ff7a45', eye: '#ffe066',
+    id: 2, name: 'THE SCARLET', sprite: 'soul_brasa', col: '#ff7a45', eye: '#ffe066',
     mod: { dm: 1.5, sp: -12, mh: 2 }, unlockText: 'Vença a campanha do ABYSS',
     passiveName: 'Coração de Forja',
     passiveDesc: 'Seus tiros podem incendiar inimigos; ao sofrer dano, explode em faíscas.',
     activeId: 4
   },
   {
-    id: 3, name: 'Penitente', sprite: 'soul_penitente', col: '#e04f6e', eye: '#ffd2d2',
+    id: 3, name: 'THE ORACLE', sprite: 'soul_penitente', col: '#e04f6e', eye: '#ffd2d2',
     mod: { dm: 0.5, sp: -2, mh: 0 }, unlockText: 'Abra uma passagem secreta',
     passiveName: 'Sangue Antigo',
     passiveDesc: 'Quanto menos vida possuir, maior seu dano (até +50%) e cadência.',
     activeId: 5
   },
   {
-    id: 4, name: 'Oráculo', sprite: 'soul_oraculo', col: '#c084fc', eye: '#f1c40f',
+    id: 4, name: 'THE VESSEL', sprite: 'soul_oraculo', col: '#c084fc', eye: '#f1c40f',
     mod: { mh: -1, lf: 0.25, hm: 0.5 }, unlockText: 'Colete 8 artefatos na coleção',
     passiveName: 'Visão Profunda',
     passiveDesc: 'Revela salas adjacentes no mapa e concede leve teleguiamento natural.',
     activeId: 6
   },
   {
-    id: 5, name: 'Eco do Vazio', sprite: 'soul_eco', col: '#3ddc97', eye: '#a6ffea',
+    id: 5, name: 'THE CHOIR', sprite: 'soul_eco', col: '#3ddc97', eye: '#a6ffea',
     mod: { mh: -1, sp: 4, cr: 0.05 }, unlockText: 'Derrote o 2º chefe (Olho Vazio)',
     passiveName: 'Ressonância',
     passiveDesc: 'Todo 4º disparo sai ampliado e aplica Marca (+30% dano recebido).',
@@ -4251,6 +4255,9 @@ const Renderer = (() => {
       }
     }
 
+    // 13b. Pixel FX + regional foreground/parallax overlay (expansion)
+    if (typeof EnvOverlay !== 'undefined') { try { EnvOverlay.drawWorldOverlay(X, ox, oy); } catch (_) {} }
+
     // 14. HUD & Transition Fade
     drawHud();
     if (roomFade > 0) {
@@ -5066,6 +5073,11 @@ function boot() {
 <script src="js/ui.js"></script>
 <script src="js/ui2.js"></script>
 <script src="js/roguelike.js"></script>
+<script src="js/endings.js"></script>
+<script src="js/relic_souls.js"></script>
+<script src="js/pixel.js"></script>
+<script src="js/feel.js"></script>
+<script src="js/ui3.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
