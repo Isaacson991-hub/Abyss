@@ -36,12 +36,17 @@ Actualizado em 2026-12-27. Base anterior publicada: `d4d7a8f` (main) — cadênc
 
 ## Problemas / limitações
 
-- Sem Java, Android SDK ou Gradle nesta máquina: **nenhum APK foi gerado aqui**. O workflow está pronto para o produzir; é preciso confirmar o primeiro run no GitHub Actions (e obter o artefacto `abyss-the-lost-soul-debug-apk`).
+- Sem Java, Android SDK ou Gradle nesta máquina: **nenhum APK foi gerado localmente**. O workflow "Android APK" correu no GitHub Actions (run #1, commit `7d1b438`) com resultado **passing**; o artefacto `abyss-the-lost-soul-debug-apk` está disponível na página do run (não foi descarregado nem instalado aqui).
 - Sem browser real nem emulador Android: a validação visual (glifos dos chefes, layout mobile, sliders, instalabilidade PWA) não foi feita; só jsdom + CSS + simulações.
 - O service worker e o registo PWA não são executados no jsdom; a estratégia offline foi verificada por leitura e presença dos ficheiros na cache.
 - Testes de hardware/performance real (telemóvel) não realizados.
 
+## Verificação em produção (Pages)
+
+- `https://isaacson991-hub.github.io/Abyss/`: `index.html`, `manifest.webmanifest`, `sw.js`, `icons/icon-192.png`, `js/relic_effects.js`, `js/boss_overhaul.js`, `js/enemy_ai_overhaul.js`, `js/ui_lost.js`, `PROGRESS_LOST_SOUL.md` responderam 200; `sw.js` em produção inclui os novos ficheiros na cache.
+- Smoke jsdom ao vivo: 80 relíquias, 69 flags em `RELIC_FX`, 24 kits, 60 inimigos, menu com 5 botões, almas compactas + história, pausa com 5 entradas, `mkBoss(24)` = chefe 23, `MODES.hard.ai === 3`, `touchPadX/Y`, manifest e 4 scripts novos; 0 erros de consola.
+
 ## Próxima etapa
 
-- Ver o run do workflow "Android APK" no GitHub após o push e descarregar/instalar o APK num dispositivo para validação manual.
+- Descarregar o artefacto `abyss-the-lost-soul-debug-apk` do run "Android APK" e instalá-lo num dispositivo para validação manual.
 - Revisão visual em browser das novas telas (menu, almas, pausa, colecção) e ajuste fino de dificuldade após playtest humano.

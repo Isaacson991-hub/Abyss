@@ -20,6 +20,8 @@ Nenhum APK foi compilado nesta máquina de desenvolvimento: não existem `java`,
 2. Aguardar o job `build-apk`.
 3. Descarregar o artefacto **`abyss-the-lost-soul-debug-apk`** (contém `app-debug.apk`).
 
+O primeiro run do workflow (commit `7d1b438`, run #1) terminou com o estado **passing** e produziu o artefacto `abyss-the-lost-soul-debug-apk` (não foi descarregado nem instalado nesta máquina).
+
 O APK de debug é instalável directamente (`adb install app-debug.apk` ou transferência para o telefone com "instalar de fontes desconhecidas").
 
 ## Build local
@@ -55,6 +57,6 @@ Guardar a keystore fora do repositório ( secrets do GitHub / variáveis de ambi
 
 ## Limitações desta entrega
 
-- **Não existe APK compilado neste repositório**: só o workflow e os scripts que o produzem.
+- **Não existe APK guardado no repositório**: o APK é gerado pelo workflow (run #1 concluído com sucesso) e fica como artefacto do GitHub Actions, não versionado.
 - A orientação landscape, o fullscreen e os ícones são aplicados por `tools/patch-android.cjs` no passo de build; não há projecto `android/` versionado.
 - Não foi possível testar num dispositivo/emulador Android real nesta máquina.
