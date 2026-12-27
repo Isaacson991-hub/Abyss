@@ -58,7 +58,7 @@ function sanitizeRunSnapshot(r) {
   const R2 = (v, d, mn, mx) => num(v, d, mn, mx);
   const attrs = {};
   const aSrc = q.attrs && typeof q.attrs === 'object' ? q.attrs : {};
-  for (const k of ATTR_KEYS) attrs[k] = Math.floor(R2(aSrc[k], SOUL_META[Math.floor(num(r.soulId, 0, 0, 5))].attrs[k], 0, 99));
+  for (const k of ATTR_KEYS)   attrs[k] = Math.floor(R2(aSrc[k], SOUL_META[Math.floor(num(r.soulId, 0, 0, 12))].attrs[k], 0, 99));
   const tal = [0, 1, 2].map(i => Math.floor(R2(Array.isArray(q.tal) ? q.tal[i] : 0, 0, 0, 3)));
   const gear = Array.isArray(q.gear) ? q.gear.slice(0, 40).map(Equip.sanitize).filter(Boolean) : [];
   const equipped = {};
@@ -74,7 +74,7 @@ function sanitizeRunSnapshot(r) {
   const inv = q.inv.filter(i => Number.isInteger(i) && i >= 0 && i < ITEMS.length);
   return {
     v: 3, F: Math.floor(R2(r.F, 1, 1, 9999)), endless: r.endless ? 1 : 0,
-    soulId: Math.floor(R2(r.soulId, 0, 0, 5)),
+    soulId: Math.floor(R2(r.soulId, 0, 0, 12)),
     mode: MODES[r.mode] ? r.mode : 'normal',
     ng: Math.floor(R2(r.ng, 0, 0, 99)),
     kills: Math.floor(R2(r.kills, 0, 0, 9999999)), runTime: R2(r.runTime, 0, 0, 9999999),
@@ -96,7 +96,7 @@ function sanitizeRunSnapshot(r) {
       co: Math.floor(R2(q.co, 0, 0, 99999)), so: Math.floor(R2(q.so, 0, 0, 9999999)),
       inv, syns: Array.isArray(q.syns) ? q.syns.filter(Number.isInteger) : [], shots: Math.floor(R2(q.shots, 0, 0, 9999999)),
       lvl: Math.floor(R2(q.lvl, 1, 1, 99)), xp: R2(q.xp, 0, 0, 99999), ap: Math.floor(R2(q.ap, 0, 0, 999)), tp: Math.floor(R2(q.tp, 0, 0, 999)),
-      attrs, tal, el: ELEMENTS[q.el] ? q.el : (SOUL_META[Math.floor(num(r.soulId, 0, 0, 5))].el),
+      attrs, tal,     el: ELEMENTS[q.el] ? q.el : (SOUL_META[Math.floor(num(r.soulId, 0, 0, 12))].el),
       gearEl: ELEMENTS[q.gearEl] ? q.gearEl : null, corr: R2(q.corr, 0, 0, 100),
       st: { bl: R2(stS.bl, 0, 0, 30), po: R2(stS.po, 0, 0, 30), br: R2(stS.br, 0, 0, 30) },
       mats: { ferro: Math.floor(R2(matsS.ferro, 0, 0, 9999)), essencia: Math.floor(R2(matsS.essencia, 0, 0, 9999)), cinza: Math.floor(R2(matsS.cinza, 0, 0, 9999)) },
@@ -119,9 +119,10 @@ function sanitizeSave(raw) {
   }
   base.endlessUnlocked = raw.endlessUnlocked ? 1 : (base.b >= 3 ? 1 : 0);
   base.endlessBest = Math.floor(N(raw.endlessBest, 0, 0, 9999));
-  base.selectedSoul = Math.floor(N(raw.selectedSoul, 0, 0, 5));
-  if (Array.isArray(raw.u)) for (let i = 0; i < 6; i++) base.u[i] = raw.u[i] ? 1 : (i === 0 ? 1 : 0);
+  base.selectedSoul = Math.floor(N(raw.selectedSoul, 0, 0, 12));
+  if (Array.isArray(raw.u)) for (let i = 0; i < 13; i++) base.u[i] = raw.u[i] ? 1 : (i === 0 ? 1 : 0);
   base.u[0] = 1;
+  while (base.u.length < 13) base.u.push(0); base.u[0] = 1;
   if (raw.a && typeof raw.a === 'object') for (const k in raw.a) if (raw.a[k]) base.a[k] = 1;
   const up = raw.up && typeof raw.up === 'object' ? raw.up : {};
   base.up.hp = Math.floor(N(up.hp ?? raw.hp, 0, 0, 4));
@@ -137,7 +138,7 @@ function sanitizeSave(raw) {
   if (raw.bossKills && typeof raw.bossKills === 'object') {
     for (let i = 0; i < TOTAL_FLOORS; i++) if (raw.bossKills[i]) base.bossKills[i] = Math.floor(N(raw.bossKills[i], 0, 0, 999999));
   }
-  for (const key of ['codexItems', 'lore', 'synergies', 'npcsMet', 'choices', 'codexChars', 'codexNpcs', 'endingsSeen']) {
+  for (const key of ['codexItems', 'lore', 'synergies', 'npcsMet', 'choices', 'codexChars', 'codexNpcs', 'endingsSeen', 'memories']) {
     if (raw[key] && typeof raw[key] === 'object') for (const k in raw[key]) if (raw[key][k]) base[key][k] = 1;
   }
   if (raw.codexEnemies && typeof raw.codexEnemies === 'object') {
@@ -169,7 +170,7 @@ function sanitizeSave(raw) {
   }
   if (Array.isArray(raw.history)) {
     base.history = raw.history.slice(0, 15).filter(h => h && typeof h === 'object').map(h => ({
-      date: String(h.date || '').slice(0, 24), soul: Math.floor(N(h.soul, 0, 0, 5)), win: h.win ? 1 : 0,
+      date: String(h.date || '').slice(0, 24), soul: Math.floor(N(h.soul, 0, 0, 12)), win: h.win ? 1 : 0,
       floor: Math.floor(N(h.floor, 1, 1, 999)), kills: Math.floor(N(h.kills, 0, 0, 999999)), items: Math.floor(N(h.items, 0, 0, 999)),
       cause: String(h.cause || '').slice(0, 64), endless: h.endless ? 1 : 0, time: Math.floor(N(h.time, 0, 0, 999999)),
       mode: MODES[h.mode] ? h.mode : 'normal', ng: Math.floor(N(h.ng, 0, 0, 99)), ending: String(h.ending || '').slice(0, 48)
@@ -195,6 +196,18 @@ function sanitizeSave(raw) {
 const attr = k => (P && P.attrs && P.attrs[k]) || 0;
 const gmod = k => (P && P.gb && P.gb.mods && P.gb.mods[k]) || 0;
 const gflag = k => Boolean(P && P.gb && P.gb.flags && P.gb.flags[k]);
+function discoverMemory(id) {
+  if (!S.memories) S.memories = {};
+  const m = MEMORIES[id];
+  if (!m) return false;
+  if (S.memories[m.id]) return false;
+  S.memories[m.id] = 1;
+  if (P) P.so += 3;
+  toast('Memória descoberta: ' + m.title, 'epic');
+  saveState();
+  return true;
+}
+
 function talBonus(key) {
   if (!P) return 0;
   const soul = SOULS[P.soulId];

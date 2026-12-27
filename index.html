@@ -449,7 +449,7 @@ const defaultSave = () => ({
   endlessUnlocked: 0,
   endlessBest: 0,
   selectedSoul: 0,
-  u: [1, 0, 0, 0, 0, 0],
+  u: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   a: {},
   hp: 0,
   dm: 0,
@@ -473,6 +473,7 @@ const defaultSave = () => ({
   choices: {},
   npcsMet: {},
   endingsSeen: {},
+  memories: {},
   modes: { normal: 1, hard: 1, nightmare: 0, abyss: 0 },
   lastMode: 'normal',
   ngPlus: 0,
@@ -496,7 +497,7 @@ function sanitizeRunSnapshot(r) {
   if (typeof r.curKey !== 'string' || !r.M[r.curKey]) return null;
   if (!Array.isArray(r.P.inv)) return null;
   const F = Math.floor(num(r.F, 1, 1, 999));
-  const soulId = Math.floor(num(r.soulId, 0, 0, 5));
+  const soulId = Math.floor(num(r.soulId, 0, 0, 12));
   return {
     v: 2,
     F,
@@ -550,10 +551,10 @@ function sanitizeSave(raw) {
   base.b = Math.floor(num(raw.b, 0, 0, 999));
   base.endlessUnlocked = raw.endlessUnlocked ? 1 : (base.b >= 3 ? 1 : 0);
   base.endlessBest = Math.floor(num(raw.endlessBest, 0, 0, 999));
-  base.selectedSoul = Math.floor(num(raw.selectedSoul, 0, 0, 5));
+  base.selectedSoul = Math.floor(num(raw.selectedSoul, 0, 0, 12));
 
   if (Array.isArray(raw.u)) {
-    for (let i = 0; i < 6; i++) base.u[i] = raw.u[i] ? 1 : (i === 0 ? 1 : 0);
+    for (let i = 0; i < 13; i++) base.u[i] = raw.u[i] ? 1 : (i === 0 ? 1 : 0);
   }
   base.u[0] = 1;
 
@@ -578,10 +579,13 @@ function sanitizeSave(raw) {
     for (const k in base.stats) base.stats[k] = Math.floor(num(raw.stats[k], 0, 0, 99999999));
   }
   if (raw.bossKills && typeof raw.bossKills === 'object') {
-    for (let i = 0; i < 6; i++) base.bossKills[i] = Math.floor(num(raw.bossKills[i], 0, 0, 999999));
+    for (let i = 0; i < TOTAL_FLOORS; i++) base.bossKills[i] = Math.floor(num(raw.bossKills[i], 0, 0, 999999));
   }
   if (raw.codexItems && typeof raw.codexItems === 'object') {
     for (const k in raw.codexItems) if (raw.codexItems[k]) base.codexItems[k] = 1;
+  }
+  if (raw.memories && typeof raw.memories === 'object') {
+    for (const k in raw.memories) if (raw.memories[k]) base.memories[k] = 1;
   }
   if (raw.lore && typeof raw.lore === 'object') {
     for (const k in raw.lore) if (raw.lore[k]) base.lore[k] = 1;
@@ -592,7 +596,7 @@ function sanitizeSave(raw) {
   if (Array.isArray(raw.history)) {
     base.history = raw.history.slice(0, 15).filter(h => h && typeof h === 'object').map(h => ({
       date: String(h.date || '').slice(0, 24),
-      soul: Math.floor(num(h.soul, 0, 0, 5)),
+      soul: Math.floor(num(h.soul, 0, 0, 12)),
       win: h.win ? 1 : 0,
       floor: Math.floor(num(h.floor, 1, 1, 999)),
       kills: Math.floor(num(h.kills, 0, 0, 999999)),
@@ -621,6 +625,8 @@ function sanitizeSave(raw) {
   }
   base.activeRun = sanitizeRunSnapshot(raw.activeRun);
   if (!base.u[base.selectedSoul]) base.selectedSoul = 0;
+  // ensure array length
+  while (base.u.length < 13) base.u.push(0); base.u[0] = 1;
   return base;
 }
 
@@ -988,6 +994,174 @@ const ART = (() => {
       '.kba.bb.abk.',
       '..k..kk..k..',
       '............',
+      '............'
+    ],
+    soul_hollow: [
+      '............',
+      '....kkkk....',
+      '...k....k...',
+      '..k......k..',
+      '..k......k..',
+      '..k......k..',
+      '..k......k..',
+      '...k....k...',
+      '....kkkk....',
+      '............',
+      '............',
+      '............'
+    ],
+    soul_wretched: [
+      '...kk..kk...',
+      '..khhkkhhk..',
+      '.khaa..aahk.',
+      '.kaak..kaak.',
+      '.kakek.keak.',
+      '.kaa....aak.',
+      '..kaa..aak..',
+      '.kbaa..abk..',
+      '..kbb..bbk..',
+      '...k....k...',
+      '....k..k....',
+      '............'
+    ],
+    soul_scarlet: [
+      '....krrk....',
+      '...krrrrk...',
+      '..krraaarrk.',
+      '.kraaaaarrrk',
+      '.kraeaeearrk',
+      '.kraaaaarrrk',
+      '..krraaarrk.',
+      '.krraaarrrk.',
+      '..krr..rrk..',
+      '..krr..rrk..',
+      '...kk..kk...',
+      '............'
+    ],
+    soul_vessel: [
+      '....kkkk....',
+      '...khhhhk...',
+      '..khaaaahk..',
+      '.kkaaaaabkk.',
+      '.kakeaekabk.',
+      '.kaaaaaaabk.',
+      '.kaaaaaaabk.',
+      '..kaaaabbbk.',
+      '..kabbabbbk.',
+      '...k.bb.bb...',
+      '....k..k....',
+      '............'
+    ],
+    soul_choir: [
+      '..kk....kk..',
+      '.khhk..khhk.',
+      'khaahk.khaak',
+      'kaaek.kaaek.',
+      'kaaak.kaaak.',
+      '.kbbk..kbbk.',
+      '..kk....kk..',
+      '.khhk..khhk.',
+      'khaahk.khaak',
+      '............',
+      '............',
+      '............'
+    ],
+    soul_hex: [
+      '....kkkk....',
+      '...khhhhk...',
+      '..khaaaahk..',
+      '.kkaaeeaaak.',
+      '.kakeaaeak.',
+      '.kaaaaaaabk.',
+      '.kaaaaaaabk.',
+      '..kaaaabbbk.',
+      '..kabbabbbk.',
+      '...kbb.bb.k.',
+      '....kkkk....',
+      '............'
+    ],
+    soul_hour: [
+      '...kkkkkk...',
+      '..khhhhhhk..',
+      '.khaaaaaahk.',
+      '.kaaeeeaak.',
+      '.kaae.eaak.',
+            '.kaae..eaak.',
+      '.kaae.eaak.',
+      '.kaaeee aak.',
+      '..kaaaaaak..',
+      '...kbbbbb...',
+      '....kkkk....',
+      '............'
+    ],
+    soul_abyssal: [
+      'kk........kk',
+      'kaak....kaak',
+      'kbaak..kbaak',
+      '.kbaakkaabk.',
+      '..kbaaaabk..',
+      '...kaeaak...',
+      '..kbaaaabk..',
+      '.kbaakkaabk.',
+      'kbaak..kbaak',
+      'kaak....kaak',
+      'kk........kk',
+      '............'
+    ],
+    soul_widow: [
+      '..kk....kk..',
+      '.khhk..khhk.',
+      'khaahk.khaak',
+      'kaaek.kaaek.',
+      'kaaak.kaaak.',
+      '.kbbk..kbbk.',
+      '..k.kkk.k...',
+      '...k...k....',
+      '..k.....k...',
+      '.k.......k..',
+      'k.........k.',
+      '............'
+    ],
+    soul_exile: [
+      '....kkkk....',
+      '...khhhhk...',
+      '..khaaaahk..',
+      '.kkaaaaabkk.',
+      '.kakeaekabk.',
+      '.kaaaaaaabk.',
+      '..kaaaabbbk.',
+      '.kabbabbbk..',
+      '..kba..abk..',
+      '..kbc..cbk..',
+      '...kk..kk...',
+      '............'
+    ],
+    soul_marionette: [
+      '....kkkk....',
+      '...khhhhk...',
+      '..khaaaahk..',
+      '.kkaaaaabkk.',
+      '.kakeaekabk.',
+      '.kaaaaaaabk.',
+      '..kaaaabbbk.',
+      '.kabbabbbk..',
+      '..kba..abk..',
+      '...k....k...',
+      '..k......k..',
+      '............'
+    ],
+    soul_lastking: [
+      '..kkkkkkkk..',
+      '.kggggggggk.',
+      '.khaaaaaahk.',
+      '.kkaaaaabkk.',
+      '.kakeaekabk.',
+      '.kaaaaaaabk.',
+      '..kaaaabbbk.',
+      '.kabbabbbk..',
+      '..kba..abk..',
+      '..kba..abk..',
+      '...kk..kk...',
       '............'
     ],
 
@@ -1371,16 +1545,23 @@ const ACTIVES = [
   /* 4 - Brasa */    { name: 'Erupção Solar',    cost: 4, desc: 'Explosão ígnea que incendeia todos os inimigos ao redor.' },
   /* 5 - Penitente*/ { name: 'Sacrifício',       cost: 3, desc: 'Gasta 1 de vida para lançar rajada vampírica que cura ao matar.' },
   /* 6 - Oráculo */  { name: 'Julgamento Astral',cost: 4, desc: 'Invoca 6 orbes astrais teleguiados contra os alvos próximos.' },
-  /* 7 - Eco */      { name: 'Fenda Temporal',   cost: 4, desc: 'Congela parcialmente o tempo: retarda inimigos e tiros por 3s.' }
+  /* 7 - Eco */      { name: 'Fenda Temporal',   cost: 4, desc: 'Congela parcialmente o tempo: retarda inimigos e tiros por 3s.' },
+  /* 8 - Hex */      { name: 'Maldição do Hex',  cost: 3, desc: 'Marca todos os inimigos visíveis; dano recebido por eles +40% por 6s.' },
+  /* 9 - Hour */     { name: 'Ampulheta',        cost: 4, desc: 'Rebobina 2s de posição e vida: retorna ao estado de 2s atrás.' },
+  /* 10 - Abyssal */ { name: 'Chamado do Abismo',cost: 5, desc: 'Invoca tentáculos abissais que puxam e esmagam inimigos.' },
+  /* 11 - Widow */   { name: 'Teia de Luto',     cost: 3, desc: 'Lança teias que imobilizam inimigos e drenam vida.' },
+  /* 12 - Exile */   { name: 'Ruptura',          cost: 4, desc: 'Teleporta para o cursor, deixando uma réplica que explode.' },
+  /* 13 - Marionette*/{ name: 'Fios Cortados',    cost: 4, desc: 'Controla um inimigo por 4s; ao fim, ele explode.' },
+  /* 14 - LastKing */ { name: 'Decreto Real',     cost: 5, desc: 'Todos os inimigos param por 2s; o rei avança com aura real.' }
 ];
 
 const SOULS = [
   {
-    id: 0, name: 'Alma', sprite: 'soul_alma', col: '#e8e0f0', eye: '#7fd1e8',
-    mod: {}, unlockText: 'Inicial',
-    passiveName: 'Luz Persistente',
-    passiveDesc: '+15% alcance de luz e +10% chance de encontrar almas e corações.',
-    activeId: 2
+    id: 0, name: 'THE HOLLOW', sprite: 'soul_hollow', col: '#8a8a9a', eye: '#ffffff',
+    mod: { mh: -2, sp: -6, dm: -0.5, cr: -0.05 }, unlockText: 'Inicial',
+    passiveName: '—',
+    passiveDesc: 'Sem habilidade passiva. A ausência de identidade.',
+    activeId: -1
   },
   {
     id: 1, name: 'Sombra', sprite: 'soul_sombra', col: '#7fd1e8', eye: '#ffffff',
@@ -1416,6 +1597,55 @@ const SOULS = [
     passiveName: 'Ressonância',
     passiveDesc: 'Todo 4º disparo sai ampliado e aplica Marca (+30% dano recebido).',
     activeId: 7
+  },
+  {
+    id: 6, name: 'THE HEX', sprite: 'soul_hex', col: '#a855f7', eye: '#f1c40f',
+    mod: { dm: 0.5, cr: 0.12, lk: 0.3 }, unlockText: 'Derrote 3 chefes amaldiçoados',
+    passiveName: 'Presságio',
+    passiveDesc: 'Inimigos marcados recebem +40% de dano; críticos aplicam Maldição.',
+    activeId: 8
+  },
+  {
+    id: 7, name: 'THE HOUR', sprite: 'soul_hour', col: '#f1c40f', eye: '#ffffff',
+    mod: { sp: -8, mh: 1, ra: -0.05 }, unlockText: 'Alcance o Andar 12',
+    passiveName: 'Ampulheta',
+    passiveDesc: 'A cada 10s, reverte 1s de dano sofrido (cura 1 vida).',
+    activeId: 9
+  },
+  {
+    id: 8, name: 'THE ABYSSAL', sprite: 'soul_abyssal', col: '#3ddc97', eye: '#0a0a0a',
+    mod: { mh: -2, dm: 1, sp: -6, ar: 1 }, unlockText: 'Vença no modo Abismo',
+    passiveName: 'Chamado das Profundezas',
+    passiveDesc: 'Inimigos mortos podem ressuscitar como aliados temporários.',
+    activeId: 10
+  },
+  {
+    id: 9, name: 'THE WIDOW', sprite: 'soul_widow', col: '#c9c1d9', eye: '#e04f6e',
+    mod: { mh: 2, sp: -10, cr: -0.05 }, unlockText: 'Encontre a sala secreta da Viúva',
+    passiveName: 'Luto',
+    passiveDesc: 'Ao matar, drena 1 vida de inimigos adjacentes.',
+    activeId: 11
+  },
+  {
+    id: 10, name: 'THE EXILE', sprite: 'soul_exile', col: '#7fd1e8', eye: '#ff7a45',
+    mod: { sp: 18, mh: -3, cr: 0.10 }, unlockText: 'Derrote o 1º chefe sem sofrer dano',
+    passiveName: 'Ruptura',
+    passiveDesc: 'Teleporte deixa réplica explosiva.',
+    activeId: 12
+  },
+  {
+    id: 11, name: 'THE MARIONETTE', sprite: 'soul_marionette', col: '#c77dff', eye: '#ffffff',
+    mod: { mh: -1, dm: 0.5, int: 0 }, unlockText: 'Colete 12 relíquias',
+    passiveName: 'Fios',
+    passiveDesc: 'Pode controlar um inimigo por 4s.',
+    activeId: 13
+  },
+  {
+    id: 12, name: 'THE LAST KING', sprite: 'soul_lastking', col: '#f1c40f', eye: '#c0392b',
+    mod: { mh: 4, sp: -14, dm: 1.5, ar: 2 }, unlockText: 'Derrote o Último Rei (Andar 24)',
+    passiveName: 'Decreto Real',
+    passiveDesc: 'Inimigos param por 2s ao usar habilidade.',
+    activeId: 14
   }
 ];
 
@@ -1978,16 +2208,22 @@ function unlockAch(i) {
 }
 
 function checkSoulUnlocks() {
-  // 0: Alma (default), 1: Carcereiro, 2: Win, 3: Secret, 4: 8 items codex, 5: Olho Vazio
-  if (!S.u[3] && (S.a[3] || Object.keys(S.lore).length >= 3)) {
-    S.u[3] = 1; toast('Nova Alma desbloqueada: Penitente!', 'epic');
-  }
-  if (!S.u[4] && Object.keys(S.codexItems).length >= 8) {
-    S.u[4] = 1; toast('Nova Alma desbloqueada: Oráculo!', 'epic');
-  }
-  if (Object.keys(S.codexItems).length >= 15) unlockAch(14);
-  if (Object.keys(S.lore).length >= 5) unlockAch(6);
-  if (Object.keys(S.lore).length >= LORE.length) unlockAch(7);
+  const unlock = (i, name, cond) => { if (!S.u[i] && cond) { S.u[i] = 1; toast('Nova Alma desbloqueada: ' + name + '!', 'epic'); } };
+  unlock(1, 'THE WRETCHED', !!(S.bossKills && S.bossKills[0]));
+  unlock(2, 'THE SCARLET', (S.stats && S.stats.wins >= 1));
+  unlock(3, 'THE ORACLE', Object.keys(S.codexItems || {}).length >= 8);
+  unlock(4, 'THE VESSEL', (S.a && S.a[3]) || Object.keys(S.lore || {}).length >= 3);
+  unlock(5, 'THE CHOIR', !!(S.bossKills && S.bossKills[1]));
+  unlock(6, 'THE HEX', (S.b || 0) >= 3);
+  unlock(7, 'THE HOUR', (S.bestFloor || 0) >= 12 || (S.b || 0) >= 4);
+  unlock(8, 'THE ABYSSAL', !!(S.modes && S.modes.abyss) && (S.stats && S.stats.wins >= 1));
+  unlock(9, 'THE WIDOW', (S.stats && (S.stats.secrets || 0) >= 1));
+  unlock(10, 'THE EXILE', (S.stats && (S.stats.bosses || 0) >= 3));
+  unlock(11, 'THE MARIONETTE', Object.keys(S.codexItems || {}).length >= 12);
+  unlock(12, 'THE LAST KING', !!(S.bossKills && S.bossKills[23]));
+  if (Object.keys(S.codexItems || {}).length >= 15) unlockAch(14);
+  if (Object.keys(S.lore || {}).length >= 5) unlockAch(6);
+  if (Object.keys(S.lore || {}).length >= LORE.length) unlockAch(7);
   if (S.s >= 100) unlockAch(12);
   if (S.u.every(Boolean)) unlockAch(15);
 }
@@ -2146,8 +2382,8 @@ function giveItem(id) {
 
 function calcPlayerDamage() {
   let d = P.dm;
-  // Penitente passive: up to +50% damage at low HP
-  if (P.soulId === 3) {
+  // Vessel passive: up to +50% damage at low HP
+  if (P.soulId === 4) {
     const missingRatio = clamp(1 - P.hp / Math.max(1, P.mh), 0, 1);
     d *= 1 + missingRatio * 0.5;
   }
@@ -2156,7 +2392,7 @@ function calcPlayerDamage() {
 
 function calcFireRate() {
   let ra = P.ra;
-  if (P.soulId === 3) {
+  if (P.soulId === 4) {
     const missingRatio = clamp(1 - P.hp / Math.max(1, P.mh), 0, 1);
     ra *= 1 - missingRatio * 0.25;
   }
@@ -2299,6 +2535,56 @@ function triggerActive() {
       for (const e of E) e.ch2 = Math.max(e.ch2, 3.2);
       spawnParticles(P.x, P.y, 24, '#3ddc97', 40, 100);
       addFloat(P.x, P.y - 12, 'TEMPO LENTO', '#3ddc97');
+      break;
+    }
+    case 8: { // Maldição do Hex
+      for (const e of E) if (Math.hypot(e.x - P.x, e.y - P.y) < 260) { e.hexMark = 6; spawnParticles(e.x, e.y, 6, '#a855f7', 12, 40); }
+      addFloat(P.x, P.y - 12, 'MALDIÇÃO', '#a855f7');
+      break;
+    }
+    case 9: { // Ampulheta
+      P.hp = Math.min(P.mh, P.hp + 1.5);
+      P.x = Math.max(16, P.x - P.dx * 30); P.y = Math.max(16, P.y - P.dy * 30);
+      spawnParticles(P.x, P.y, 16, '#f1c40f', 30, 80);
+      addFloat(P.x, P.y - 12, 'REBOBINADO', '#f1c40f');
+      break;
+    }
+    case 10: { // Chamado do Abismo
+      for (let i = 0; i < 6; i++) {
+        const a = i * 1.047; const r = 90;
+        B.push({ x: P.x + Math.cos(a) * r, y: P.y + Math.sin(a) * r, vx: -Math.cos(a) * 60, vy: -Math.sin(a) * 60, r: 4, d: calcPlayerDamage() * 1.6, f: 1, l: 1.2, pc: 2, bn: 0, hm: 0, bu: 0, ch2: 0, po: 0, mk: 0, aoe: 14, hit: new Set(), c: '#3ddc97' });
+      }
+      spawnParticles(P.x, P.y, 30, '#3ddc97', 50, 120);
+      addFloat(P.x, P.y - 12, 'ABISMO', '#3ddc97');
+      break;
+    }
+    case 11: { // Teia de Luto
+      for (const e of E) if (Math.hypot(e.x - P.x, e.y - P.y) < 180) { e.rootT = 2.5; e.slowMul = 0.3; spawnParticles(e.x, e.y, 8, '#c9c1d9', 14, 45); }
+      P.hp = Math.min(P.mh, P.hp + 1);
+      addFloat(P.x, P.y - 12, 'LUTO', '#c9c1d9');
+      break;
+    }
+    case 12: { // Ruptura
+      const tx = P.x + P.dx * 80, ty = P.y + P.dy * 80;
+      spawnParticles(P.x, P.y, 12, '#7fd1e8', 20, 60);
+      P.x = clamp(tx, 16, W - 16); P.y = clamp(ty, 16, H - 16);
+      for (const e of E) if (Math.hypot(e.x - P.x, e.y - P.y) < 60) damageEnemy(e, calcPlayerDamage() * 2, true);
+      spawnParticles(P.x, P.y, 16, '#7fd1e8', 30, 80);
+      break;
+    }
+    case 13: { // Fios Cortados
+      if (E.length) {
+        const e = E.reduce((a, b) => Math.hypot(a.x - P.x, a.y - P.y) < Math.hypot(b.x - P.x, b.y - P.y) ? a : b);
+        e.charmed = 4; e.colOverride = '#c77dff';
+        addFloat(e.x, e.y - 12, 'CONTROLADO', '#c77dff');
+      }
+      break;
+    }
+    case 14: { // Decreto Real
+      for (const e of E) { e.stunT = 2; }
+      P.ar = Math.min(10, P.ar + 2);
+      spawnParticles(P.x, P.y, 24, '#f1c40f', 40, 100);
+      addFloat(P.x, P.y - 12, 'DECRETO', '#f1c40f');
       break;
     }
   }
@@ -2507,7 +2793,12 @@ function updateEnemy(e, dt) {
   }
   if (e.ch2 > 0) e.ch2 -= dt;
   if (e.mk > 0) e.mk -= dt;
+  if (e.hexMark > 0) e.hexMark -= dt;
+  if (e.rootT > 0) e.rootT -= dt;
+  if (e.charmed > 0) { e.charmed -= dt; if (e.charmed <= 0) { e.hp = 0; } }
+  if (e.stunT > 0) e.stunT -= dt;
   if (e.stun > 0) { e.stun -= dt; return; }
+  if (e.stunT > 0 || e.rootT > 0) { return; }
 
   e.tm -= dt * (e.ch2 > 0 ? 0.6 : 1) * (P.timeSlowT > 0 ? 0.45 : 1);
   const dx = P.x - e.x, dy = P.y - e.y, di = Math.hypot(dx, dy) || 1;
@@ -2653,7 +2944,7 @@ function updateEnemy(e, dt) {
     spawnParticles(e.x, e.y, 2, '#ff6b35', 5, 16);
   }
 
-  if (di < e.r + 5) hurtPlayer(1);
+  if (!e.charmed && di < e.r + 5) hurtPlayer(1);
 }
 
 function updateBoss(e, dt, dx, dy, di, ux, uy) {
@@ -2747,6 +3038,16 @@ function killEnemy(e) {
   unlockAch(0);
 
   // Bomber AoE explosion damages both player and enemies!
+  if (e.colOverride === '#c77dff') {
+    AudioEngine.sfx('explosion');
+    sh = Math.max(sh, 6);
+    spawnParticles(e.x, e.y, 20, '#c77dff', 30, 90);
+    for (const o of [...E]) {
+      if (o !== e && Math.hypot(o.x - e.x, o.y - e.y) < 48) damageEnemy(o, calcPlayerDamage() * 1.5, false);
+    }
+    if (Math.hypot(P.x - e.x, P.y - e.y) < 40) hurtPlayer(1);
+  }
+
   if (e.t === 10 && e.exploded) {
     AudioEngine.sfx('explosion');
     sh = Math.max(sh, 7);
@@ -2776,7 +3077,7 @@ function killEnemy(e) {
   }
 
   // Pickups drop
-  const luck = (P.soulId === 0 ? 0.10 : 0) + P.lk;
+  const luck = (0) + P.lk;
   if (e.elite) {
     R.pk.push({ x: e.x - 5, y: e.y, k: 0 });
     R.pk.push({ x: e.x + 5, y: e.y, k: Math.random() < 0.5 ? 1 : 0 });
@@ -3311,7 +3612,7 @@ function createFreshPlayer(soulId) {
     bu: 0, ch2: 0, po: 0, mk: 0, fl: 0, aoe: 0,
     sm: 1, mag: 0, lk: 0, lt: 1, dbl: 0, rev: 0, dsh: 0, stunDash: 0,
     slowB: 0, mapAll: 0,
-    ac: soul.activeId, ch: ACTIVES[soul.activeId].cost,
+    ac: soul.activeId, ch: (soul.activeId >= 0 && ACTIVES[soul.activeId]) ? ACTIVES[soul.activeId].cost : 0,
     co: S.up.ft * 2, so: 0,
     inv: [], syns: [], shots: 0, killChargeCtr: 0,
     dx: 0, dy: 1, aimX: 0, aimY: 1, flip: false,
@@ -3460,7 +3761,7 @@ const Renderer = (() => {
     X.strokeStyle = 'rgba(138, 127, 168, 0.35)';
     X.strokeRect(mx0 - 3.5, my0 - 3.5, 52, 52);
 
-    const oracleVision = P.soulId === 4 || P.mapAll;
+    const oracleVision = P.soulId === 3 || P.mapAll;
     for (const k in M) {
       const r = M[k];
       const adjVisited = D.some((d, i) => {
@@ -3842,7 +4143,7 @@ const Renderer = (() => {
       }
 
       const flash = e.fl > 0 || (e.w && ((tm * 16) & 1));
-      const tint = e.ch2 > 0 ? '#7fd1e8' : e.br > 0 ? '#ff7a45' : d.c;
+      const tint = e.colOverride || (e.ch2 > 0 ? '#7fd1e8' : e.br > 0 ? '#ff7a45' : d.c);
       ART.drawSprite(X, d.k, tint, e.x, e.y + bob, sz, e.flip, flash, d.eye);
 
       // Status icons above enemy
@@ -3918,7 +4219,7 @@ const Renderer = (() => {
         const sx = wx + ox, sy = wy + oy;
         Lx.drawImage(mask, sx - rad, sy - rad, rad * 2, rad * 2);
       };
-      const pRad = 86 * (P.soulId === 0 ? 1.15 : 1) * P.lt;
+      const pRad = 86 * (1) * P.lt;
       ltCut(P.x, P.y, pRad);
       for (const pr of R.props) {
         if (pr.k === 'torch') ltCut(pr.x, pr.y, 44 + Math.sin(tm * 8 + pr.x) * 3);
@@ -4283,7 +4584,7 @@ const UI = (() => {
     const cards = SOULS.map((s, i) => {
       const unlocked = Boolean(S.u[i]);
       const sel = S.selectedSoul === i;
-      const act = ACTIVES[s.activeId];
+      const act = (s.activeId >= 0) ? ACTIVES[s.activeId] : null;
       const modHP = 6 + (s.mod.mh || 0) + S.up.hp;
       const modDM = ((3 + (s.mod.dm || 0)) * (1 + 0.1 * S.up.dm)).toFixed(1);
       const modSP = Math.round(62 + (s.mod.sp || 0));

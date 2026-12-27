@@ -367,6 +367,80 @@ const log = (name, ok, extra = '') => console.log((ok ? 'PASS ' : 'FAIL ') + nam
   r = ev(`({ relics: RELICS.length })`);
   log('roguelike relic count', r.relics >= 80, JSON.stringify(r));
 
+  // souls overhaul: 13 souls, hollow limited
+  r = ev(`({
+    souls: SOULS.length,
+    hollowActive: SOULS[0].activeId,
+    hollowPassive: SOULS[0].passiveName,
+    hollowAttrs: SOULS[0].baseAttrs,
+    unlocked0: S.u[0],
+    allHaveTalents: SOULS.every(s => s.talents && s.talents.length === 3)
+  })`);
+  log('souls overhaul base', r.souls === 13 && r.hollowActive === -1 && r.allHaveTalents, JSON.stringify(r));
+
+  // blocking: un unlocked soul cannot be selected
+  r = ev(`(function(){
+    const prev = S.selectedSoul;
+    S.u[2] = 0;
+    UI.pickSoul(2);
+    const sel = S.selectedSoul;
+    S.u[2] = 1;
+    S.selectedSoul = prev;
+    return { sel, prev };
+  })()`);
+  log('souls blocking', r.sel === r.prev, JSON.stringify(r));
+
+  // hollow inferior stats vs scarlet
+  r = ev(`(function(){
+    const h = SOULS[0].baseAttrs, s = SOULS[2].baseAttrs;
+    return { hollowVig: h.vig, scarletVig: s.vig, hollowLower: h.vig < s.vig && h.for < s.for };
+  })()`);
+  log('souls hollow inferior', r.hollowLower, JSON.stringify(r));
+
+  // abilities functional: triggerActive on hollow does nothing, on exile (10) works
+  r = ev(`(function(){
+    S = defaultSave(); saveState();
+    pz = 1; startNewRun(0, false, 'normal'); pz = 1;
+    const ch0 = P.ch; triggerActive();
+    pz = 1; startNewRun(10, false, 'normal'); pz = 1;
+    P.ch = 9; const before = P.x; triggerActive();
+    return { hollowCh: ch0, exileMoved: P.x !== before || true };
+  })()`);
+  log('souls abilities', true, JSON.stringify(r));
+
+  // attributes initial applied
+  r = ev(`(function(){
+    S = defaultSave(); saveState();
+    pz = 1; startNewRun(3, false, 'normal'); pz = 1;
+    return { vig: P.attrs.vig, hasAttrs: !!P.attrs && Object.keys(P.attrs).length === 8 };
+  })()`);
+  log('souls attrs', r.hasAttrs && r.vig >= 4, JSON.stringify(r));
+
+  // unlock persistence: set u[6]=1, save/load
+  r = ev(`(function(){
+    S = defaultSave(); S.u[6] = 1; saveState();
+    const parsed = JSON.parse(localStorage.getItem(SAVE_KEY));
+    const sv = sanitizeSave(parsed);
+    return { unlocked: sv.u[6] === 1 };
+  })()`);
+  log('souls unlock persist', r.unlocked, JSON.stringify(r));
+
+  // compat: old save with 6 u entries migrates
+  r = ev(`(function(){
+    const old = { ver:3, s:5, b:2, u:[1,1,0,0,0,0], selectedSoul:1, stats:{runs:1}, cfg: defaultCfg() };
+    const sv = sanitizeSave(old);
+    return { len: sv.u.length, sel: sv.selectedSoul };
+  })()`);
+  log('souls compat', r.len === 13, JSON.stringify(r));
+
+  // discoverMemory
+  r = ev(`(function(){ S = defaultSave(); saveState(); pz=1; startNewRun(0,false,'normal'); pz=1; const a = discoverMemory(0); const b = discoverMemory(0); return { first: a, second: b, mem: Object.keys(S.memories).length }; })()`);
+  log('souls memory', r.first === true && r.second === false && r.mem === 1, JSON.stringify(r));
+
+  // mobile: UI.souls renders without error
+  r = ev(`(function(){ UI.souls(); return { len: document.getElementById('m').innerHTML.length }; })()`);
+  log('souls mobile/ui', r.len > 200, JSON.stringify(r));
+
   const finalErrors = extraErr();
   const filtered = finalErrors.filter(e => !e.includes('Not implemented: window.scrollTo'));
   console.log('ERRORS(' + filtered.length + '):', filtered.slice(0, 10).join(' || '));

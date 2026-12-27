@@ -35,7 +35,7 @@ function damageEnemy(e, rawDmg, isCrit = false, hitAngle = null, el = null) {
       if (o !== e && o.b == null && o.hp > 0 && ENEMIES[o.t] && ENEMIES[o.t].a === 11 && Math.hypot(o.x - e.x, o.y - e.y) < 46) { mult *= 0.68; break; }
     }
   }
-  const dmg = rawDmg * mult * (e.mk > 0 ? 1.3 : 1);
+  const dmg = rawDmg * mult * (e.mk > 0 ? 1.3 : 1) * (e.hexMark > 0 ? 1.4 : 1);
   e.hp -= dmg;
   e.fl = 0.11;
   if (attEl === 'sangue' && e.b == null) e.bleed = Math.max(e.bleed || 0, 2.6);
@@ -300,7 +300,7 @@ updateBoss = function (e, dt, dx, dy, di, ux, uy) {
       spawnParticles(e.x, e.y, 12, bd.c);
     }
   }
-  if (di < e.r + 5) hurtPlayer(1);
+  if (!e.charmed && di < e.r + 5) hurtPlayer(1);
 };
 
 const _origKillEnemy = killEnemy;

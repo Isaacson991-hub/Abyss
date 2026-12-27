@@ -53,8 +53,8 @@ RARITY_INFO.abissal = { label:'Abissal',  col:'#ff3b5c', cls:'r-abissal', glow:'
 /* ---- Archetypes: extend the 6 original souls with classes, attributes,
         history, exclusive quests and a 3-branch talent tree. ---- */
 const SOUL_META = [
-  { arch:'Errante',           el:'sagrado',
-    attrs:{ vig:8, for:8, agi:7, int:7, res:8, sort:6, von:8, per:7 },
+  { arch:'Oco',              el:'vazio',
+    attrs:{ vig:4, for:4, agi:5, int:4, res:4, sort:4, von:4, per:4 },
     hist:'Um viajante sem memória que acordou no Vestíbulo com uma vela apagada na mão. Jurou achar a própria história.',
     quest:'Encontrar os Fragmentos de Memória e descobrir quem fechou as portas do Abismo.',
     talents:[
@@ -106,6 +106,69 @@ const SOUL_META = [
       { name:'Casco Etéreo', desc:'+5% de bloqueio por nível.',          key:'resAdd', per:5 },
       { name:'Âncora',       desc:'+1 vida máxima por nível.',           key:'hpAdd', per:1 },
       { name:'Ressonância',  desc:'+12% de experiência por nível.',      key:'xpPct', per:12 }
+    ] },
+  { arch:'Presságio',        el:'sombra',
+    attrs:{ vig:6, for:6, agi:7, int:9, res:5, sort:9, von:6, per:8 },
+    hist:'Viu o que virá e não pode esquecer.',
+    quest:'Confirmar ou negar a profecia.',
+    talents:[
+      { name:'Maldição', desc:'+8% dano em marcados.', key:'dmgPct', per:8 },
+      { name:'Visão', desc:'+6% crítico.', key:'crAdd', per:6 },
+      { name:'Hex', desc:'+5% esquiva.', key:'dodgeAdd', per:5 }
+    ] },
+  { arch:'Ampulheta',        el:'astral',
+    attrs:{ vig:7, for:5, agi:6, int:7, res:7, sort:6, von:7, per:7 },
+    hist:'Mede o tempo que resta a todos.',
+    quest:'Chegar ao fim antes que o tempo acabe.',
+    talents:[
+      { name:'Tempo', desc:'+1 vida por nível.', key:'hpAdd', per:1 },
+      { name:'Fluxo', desc:'+5 velocidade.', key:'spAdd', per:5 },
+      { name:'Rebobino', desc:'+10% experiência.', key:'xpPct', per:10 }
+    ] },
+  { arch:'Abissal',          el:'vazio',
+    attrs:{ vig:5, for:9, agi:5, int:6, res:6, sort:5, von:6, per:6 },
+    hist:'Nascido nas profundezas, chama o abismo de casa.',
+    quest:'Abrir o Núcleo Verdadeiro.',
+    talents:[
+      { name:'Profundeza', desc:'+10% dano.', key:'dmgPct', per:10 },
+      { name:'Casca', desc:'+1 armadura.', key:'hpAdd', per:1 },
+      { name:'Chamado', desc:'+12% poder ativo.', key:'actPct', per:12 }
+    ] },
+  { arch:'Viúva',            el:'sangue',
+    attrs:{ vig:9, for:7, agi:4, int:6, res:8, sort:5, von:7, per:6 },
+    hist:'Perdeu tudo e decidiu que ninguém mais perderá.',
+    quest:'Encontrar a sala da Viúva.',
+    talents:[
+      { name:'Luto', desc:'+1 vida por nível.', key:'hpAdd', per:1 },
+      { name:'Dreno', desc:'+8% dano.', key:'dmgPct', per:8 },
+      { name:'Teia', desc:'+4% bloqueio.', key:'resAdd', per:4 }
+    ] },
+  { arch:'Exilado',          el:'astral',
+    attrs:{ vig:5, for:6, agi:10, int:6, res:5, sort:8, von:5, per:9 },
+    hist:'Expulso de sua terra, desce para provar seu valor.',
+    quest:'Completar uma run sem ser atingido.',
+    talents:[
+      { name:'Ruptura', desc:'+5 velocidade.', key:'spAdd', per:5 },
+      { name:'Reflexo', desc:'+6% crítico.', key:'crAdd', per:6 },
+      { name:'Exílio', desc:'+5% esquiva.', key:'dodgeAdd', per:5 }
+    ] },
+  { arch:'Marionete',        el:'arcano',
+    attrs:{ vig:6, for:6, agi:6, int:7, res:6, sort:6, von:6, per:7 },
+    hist:'Fios invisíveis a movem; quem puxa?',
+    quest:'Controlar 5 inimigos.',
+    talents:[
+      { name:'Fios', desc:'+8% poder ativo.', key:'actPct', per:8 },
+      { name:'Controle', desc:'+5% crítico.', key:'crAdd', per:5 },
+      { name:'Corte', desc:'+10% experiência.', key:'xpPct', per:10 }
+    ] },
+  { arch:'Último Rei',       el:'sagrado',
+    attrs:{ vig:11, for:10, agi:3, int:6, res:10, sort:5, von:9, per:5 },
+    hist:'O soberano que desceu para recuperar seu trono.',
+    quest:'Derrotar o Último Rei.',
+    talents:[
+      { name:'Decreto', desc:'+1 vida por nível.', key:'hpAdd', per:1 },
+      { name:'Coroa', desc:'+10% dano.', key:'dmgPct', per:10 },
+      { name:'Reino', desc:'+4% bloqueio.', key:'resAdd', per:4 }
     ] }
 ];
 SOULS.forEach((s, i) => {
@@ -144,3 +207,11 @@ const NEW_ACH = [
   { name:'Muitos Finais',      desc:'Assista a 4 finais diferentes.',                reward:25 }
 ];
 NEW_ACH.forEach(a => ACHIEVEMENTS.push(a));
+
+/* ---- Memories per soul ---- */
+const MEMORIES = SOULS.map((s, i) => ({
+  soul: i,
+  id: 'mem_' + i,
+  title: 'Memória de ' + s.name,
+  text: s.hist || ''
+}));

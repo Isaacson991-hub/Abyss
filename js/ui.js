@@ -77,7 +77,7 @@ UI.souls = function () {
   const cards = SOULS.map((s, i) => {
     const unlocked = Boolean(S.u[i]);
     const sel = S.selectedSoul === i;
-    const act = ACTIVES[s.activeId];
+    const act = (s.activeId >= 0) ? ACTIVES[s.activeId] : null;
     const at = s.baseAttrs || {};
     const modHP = 6 + (s.mod.mh || 0) + S.up.hp + Math.floor((at.vig || 0) / 2);
     const modDM = ((3 + (s.mod.dm || 0)) * (1 + 0.1 * S.up.dm) + (at.for || 0) * 0.12).toFixed(1);
@@ -92,7 +92,7 @@ UI.souls = function () {
         <div class="muted">Vida ${modHP} · Dano ${modDM} · Vel ${modSP} · Elemento: ${esc((ELEMENTS[s.el] || {}).name || '')}</div>
         <div class="muted">VIG ${at.vig} · FOR ${at.for} · AGI ${at.agi} · INT ${at.int} · RES ${at.res} · SOR ${at.sort} · VON ${at.von} · PER ${at.per}</div>
         <div style="font-size:12px"><strong>Passiva (${esc(s.passiveName)}):</strong> ${esc(s.passiveDesc)}</div>
-        <div style="font-size:12px;color:var(--cyan)"><strong>Ativo (${esc(act.name)}):</strong> ${esc(act.desc)}</div>
+        <div style="font-size:12px;color:var(--cyan)"><strong>Ativo:</strong> ${act ? esc(act.name) + ' — ' + esc(act.desc) : 'Nenhum (THE HOLLOW)'}</div>
         <div class="lore-quote" style="font-size:12px;padding:7px">${esc(s.hist || '')}</div>
         <div style="font-size:12px;color:var(--gold)"><strong>Missão pessoal:</strong> ${esc(s.quest || '')}</div>
         <div style="font-size:12px"><strong>Talentos:</strong></div>${tal}
@@ -100,7 +100,7 @@ UI.souls = function () {
       </div>`;
   }).join('');
   UIx.render(`
-    <div class="panel-head"><h2>Arquétipos</h2><button class="btn sm" onclick="UI.title()">Voltar</button></div>
+    <div class="panel-head"><h2>Santuário das Almas</h2><button class="btn sm" onclick="UI.title()">Voltar</button></div>
     <div class="panel-body"><div class="card-grid">${cards}</div></div>
     <div class="panel-foot">
       <span class="muted">Atual: <strong>${esc(SOULS[S.selectedSoul].name)}</strong> · ${esc(SOULS[S.selectedSoul].arch || '')}</span>
