@@ -31,7 +31,9 @@ tests/node.test.cjs Testes automatizados (jsdom + canvas simulado)
 
 ## Conteúdo
 
-- 24 andares/regiões, 24 chefes, 60 criaturas, 36 registros de lore, 6 arquétipos jogáveis com atributos, talentos, história e missão pessoal.
+- 24 andares/regiões, 24 chefes (4 fases cada), 60 criaturas com categorias, 36 registros de lore, 6 arquétipos jogáveis.
+- Roguelike puro: morte permanente, sementes reproduzíveis, sem transferência de poder, 40 relíquias com sinergias.
+- Combate: disparos lentos e decisivos, munição e recarga, esquiva com recarga, ataques telegrafados, janelas de vulnerabilidade, chefes adaptativos.
 - 4 modos: Normal, Difícil, Pesadelo e Abismo (morte permanente), com fragmentos perdidos recuperáveis.
 - 8 atributos com efeito real em combate, equipamentos procedurais em 7 raridades (com aprimorar, encantar, purificar e desmontar).
 - Fraquezas e resistências elementais descobertas no bestiário, sangramento, veneno, queimadura e corrupção.

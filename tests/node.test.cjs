@@ -298,6 +298,59 @@ const log = (name, ok, extra = '') => console.log((ok ? 'PASS ' : 'FAIL ') + nam
   })()`);
   log('pause/touch', r.paused === 1 && r.resumed === 0 && r.touch && r.stage, JSON.stringify(r));
 
+  // H. roguelike overhaul systems
+  r = ev(`({ relics: (typeof RELICS !== 'undefined' ? RELICS.length : 0), relicHasApply: (typeof RELICS !== 'undefined' ? RELICS.every(x => typeof x.apply === 'function') : false), hasGiveRelic: typeof giveRelic === 'function', hasSetSeed: typeof setRunSeed === 'function' })`);
+  log('roguelike relics', r.relics >= 30 && r.relicHasApply && r.hasGiveRelic && r.hasSetSeed, JSON.stringify(r));
+
+  // seeded reproducibility
+  r = ev(`(function(){
+    startNewRun(0, false, 'normal', 999);
+    const a = { rooms: Object.keys(M).length, F, hp: P.hp, ammo: P.ammo };
+    const snapA = JSON.stringify(Object.keys(M).sort());
+    startNewRun(0, false, 'normal', 999);
+    const b = { rooms: Object.keys(M).length, F, hp: P.hp, ammo: P.ammo };
+    const snapB = JSON.stringify(Object.keys(M).sort());
+    return { a, b, sameRooms: snapA === snapB, sameCount: a.rooms === b.rooms };
+  })()`);
+  log('roguelike seed', r.sameRooms && r.sameCount && r.a.ammo > 0, JSON.stringify(r));
+
+  // ammo + reload
+  r = ev(`(function(){
+    startNewRun(0, false, 'normal', 1);
+    const before = P.ammo;
+    firePlayer(1, 0);
+    const after = P.ammo;
+    triggerReload();
+    const reloading = P.reloadT > 0;
+    // tick reload to completion
+    let t = 0; while (P.reloadT > 0 && t < 5) { updateGame(0.1); t += 0.1; }
+    return { before, after, reloaded: P.ammo === P.maxAmmo, reloading };
+  })()`);
+  log('roguelike ammo', r.before > r.after && r.reloading && r.reloaded, JSON.stringify(r));
+
+  // permadeath deletes snapshot
+  r = ev(`(function(){
+    S.modes.abyss = 1; S.modes.nightmare = 1;
+    startNewRun(0, false, 'abyss', 2);
+    S.activeRun = { v: 3, F: 1 };
+    triggerDeath('teste');
+    return { activeRunNull: S.activeRun === null, pd: lastDeathInfo.permadeath };
+  })()`);
+  log('roguelike permadeath', r.activeRunNull && r.pd === 1, JSON.stringify(r));
+
+  // enemy categories assigned
+  r = ev(`({ cats: ENEMIES.filter(e => e.cat).length, total: ENEMIES.length })`);
+  log('roguelike categories', r.cats === r.total, JSON.stringify(r));
+
+  // boss phase count (4-phase support: updateBoss promotes to ph 3 at <=12% hp)
+  r = ev(`(function(){
+    startNewRun(0, false, 'normal', 3);
+    const b = mkBoss(1); E.push(b); b.hp = b.mh * 0.05;
+    updateBoss(b, 0.01, P.x - b.x, P.y - b.y, Math.hypot(P.x-b.x,P.y-b.y), (P.x-b.x)/99, (P.y-b.y)/99);
+    return { ph: b.ph, vuln: b.vuln > 0 };
+  })()`);
+  log('roguelike boss phase4', r.ph === 3, JSON.stringify(r));
+
   const finalErrors = extraErr();
   const filtered = finalErrors.filter(e => !e.includes('Not implemented: window.scrollTo'));
   console.log('ERRORS(' + filtered.length + '):', filtered.slice(0, 10).join(' || '));
