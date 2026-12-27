@@ -365,6 +365,9 @@ button,.btn,.card{ -webkit-font-smoothing:antialiased }
 .toast{border-radius:8px;backdrop-filter:blur(12px)}
 .tbtn{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 @keyframes abyssBreath{0%,100%{opacity:.28}50%{opacity:.58}}
+/* Expansion: 7-tier equipment rarity colours */
+.r-incomum{color:#7dd3a0}.r-mitico{color:#ff6bd6}.r-abissal{color:#ff3b5c;text-shadow:0 0 8px rgba(255,59,92,.7)}
+.r-common,.r-incomum,.r-rare,.r-epic,.r-legend,.r-mitico,.r-abissal{font-weight:700}
 @media(prefers-reduced-motion:reduce){
  *,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}
 }
@@ -440,7 +443,7 @@ const defaultCfg = () => ({
 });
 
 const defaultSave = () => ({
-  ver: 2,
+  ver: 3,
   s: 0,
   b: 0,
   endlessUnlocked: 0,
@@ -450,17 +453,31 @@ const defaultSave = () => ({
   a: {},
   hp: 0,
   dm: 0,
-  up: { hp: 0, dm: 0, sp: 0, cr: 0, ft: 0, cd: 0 },
+  up: { hp: 0, dm: 0, sp: 0, cr: 0, ft: 0, cd: 0, ar: 0, at: 0 },
   sn: 1,
   stats: {
     runs: 0, wins: 0, deaths: 0, kills: 0, bosses: 0,
     secrets: 0, items: 0, synergies: 0, soulsEarned: 0,
-    fastestWin: 0, playtime: 0
+    fastestWin: 0, playtime: 0, gearFound: 0, questsDone: 0,
+    endings: 0, abyssDeaths: 0, ngWins: 0, gearUpgrades: 0
   },
-  bossKills: { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+  bossKills: {},
   codexItems: {},
+  codexEnemies: {},
+  codexChars: {},
+  codexNpcs: {},
   lore: {},
   synergies: {},
+  factions: { cinzeiros: 0, custodia: 0, hereges: 0, semnome: 0 },
+  quests: {},
+  choices: {},
+  npcsMet: {},
+  endingsSeen: {},
+  modes: { normal: 1, hard: 1, nightmare: 0, abyss: 0 },
+  lastMode: 'normal',
+  ngPlus: 0,
+  bestFloor: 0,
+  lostShards: null,
   history: [],
   cfg: defaultCfg(),
   activeRun: null
@@ -809,7 +826,7 @@ const AudioEngine = (() => {
   function updateMusic() {
     if (!AC || S.cfg.mute || AC.state !== 'running' || S.cfg.musVol <= 0.01) return;
     if (mood === 'silent') return;
-    const tr = TRACKS[mood] || TRACKS.explore;
+    const tr = (mood === 'explore' && typeof REGION_TRACK === 'function' && REGION_TRACK(typeof F !== 'undefined' ? F : 1)) || TRACKS[mood] || TRACKS.explore;
     const now = AC.currentTime;
     if (nextNoteTime < now) nextNoteTime = now;
     while (nextNoteTime < now + 0.12) {
@@ -2625,6 +2642,10 @@ function updateEnemy(e, dt) {
         }
       }
       break;
+
+    default:
+      if (typeof aiExtended === 'function') aiExtended(e, dt, ux, uy, di, spd);
+      break;
   }
 
   // Elite fire trail
@@ -2816,7 +2837,7 @@ function clearRoom() {
   P.ch = Math.min(9, P.ch + (R.t === 'b' ? 3 : 1));
 
   if (R.t === 'b') {
-    if (F === 3 && !endlessMode) {
+    if (F === TOTAL_FLOORS && !endlessMode) {
       winT = 2.0;
     } else {
       R.td = 1;
@@ -3121,7 +3142,11 @@ function updateGame(dt) {
           else { b.l = 0; break; }
         }
       }
-    } else if (Math.hypot(b.x - P.x, b.y - P.y) < b.r + 4.2) {
+    } else if (b.f === 0 && Math.hypot(b.x - P.x, b.y - P.y) < b.r + 4.2) {
+      hurtPlayer(b.d || 1);
+      if (typeof applyBulletStatus === 'function') applyBulletStatus(b);
+      b.l = 0;
+    } else if (b.f && Math.hypot(b.x - P.x, b.y - P.y) < b.r + 4.2) {
       hurtPlayer(b.d || 1);
       b.l = 0;
     }
@@ -3141,7 +3166,7 @@ function updateGame(dt) {
   for (let j = R.pk.length - 1; j >= 0; j--) {
     const k = R.pk[j];
     const dist = Math.hypot(k.x - P.x, k.y - P.y);
-    if (P.mag > 0 && dist < P.mag && (k.k === 0 || P.hp < P.mh)) {
+    if (P.mag > 0 && dist < P.mag && (k.k === 0 || k.k === 2 || (k.k === 1 && P.hp < P.mh))) {
       const pull = 120 * dt / Math.max(1, dist);
       k.x += (P.x - k.x) * pull;
       k.y += (P.y - k.y) * pull;
@@ -3152,10 +3177,13 @@ function updateGame(dt) {
         AudioEngine.sfx('coin');
         addFloat(k.x, k.y - 6, '+$1', '#f1c40f');
         R.pk.splice(j, 1);
-      } else if (P.hp < P.mh) {
+      } else if (k.k === 1 && P.hp < P.mh) {
         P.hp = Math.min(P.mh, P.hp + 2);
         AudioEngine.sfx('heal');
         addFloat(k.x, k.y - 6, '+2 VIDA', '#3ddc97');
+        R.pk.splice(j, 1);
+      } else if (k.k === 2) {
+        if (typeof collectShard === 'function') collectShard(k);
         R.pk.splice(j, 1);
       }
     }
@@ -3172,7 +3200,8 @@ function updateGame(dt) {
         }
       } else {
         P.co -= o.p;
-        giveItem(o.i);
+        if (o.gear) { if (typeof giveGear === 'function') giveGear(o.gear, true); }
+        else giveItem(o.i);
         R.it.splice(j, 1);
       }
     }
@@ -3195,7 +3224,7 @@ function updateGame(dt) {
     P.so += 4 * P.sm;
     if (endlessMode) S.endlessBest = Math.max(S.endlessBest, F);
     else S.b = Math.max(S.b, F);
-    if (F >= 5) unlockAch(13);
+    if (F >= 30) unlockAch(13);
     saveState();
     return nextFloor();
   }
@@ -3522,7 +3551,7 @@ const Renderer = (() => {
     }
 
     // Top-center floor / coins / souls pill (bounded x: 156..300)
-    const label = `$${P.co} ALM:${P.so} AND:${F}${endlessMode ? '+' : '/3'}`;
+    const label = `$${P.co} ALM:${P.so} AND:${F}${endlessMode ? '+' : '/' + TOTAL_FLOORS}`;
     X.fillStyle = 'rgba(8, 4, 15, 0.74)';
     X.fillRect(156, 4, 144, 13);
     X.strokeStyle = 'rgba(138, 127, 168, 0.25)';
@@ -3735,9 +3764,9 @@ const Renderer = (() => {
 
     // 6. Pedestal Items
     for (const o of R.it) {
-      const it = o.i >= 0 ? ITEMS[o.i] : null;
-      const rar = it ? RARITY_INFO[it.rarity] : RARITY_INFO.common;
-      const col = o.i < 0 ? '#e0334c' : rar.col;
+      const it = o.i >= 0 ? ITEMS[o.i] : (o.gear ? { rarity: o.gear.rarity, name: o.gear.name, desc: o.gear.desc || '' } : null);
+      const rar = it ? (RARITY_INFO[it.rarity] || RARITY_INFO.common) : RARITY_INFO.common;
+      const col = !o.gear && o.i < 0 ? '#e0334c' : rar.col;
       const bob = Math.sin(tm * 4 + o.x) * 2;
       X.fillStyle = '#2d1e42';
       X.fillRect(o.x - 6, o.y + 3, 12, 4);
@@ -3760,8 +3789,9 @@ const Renderer = (() => {
     // Nearby item tooltip in world space
     const nearIt = R.it.find(o => Math.hypot(o.x - P.x, o.y - P.y) < 30);
     if (nearIt) {
-      const txt = nearIt.i < 0 ? 'CORACAO: +2 VIDA' : `${ITEMS[nearIt.i].name}: ${ITEMS[nearIt.i].desc}`;
-      const col = nearIt.i < 0 ? '#ff8fa3' : RARITY_INFO[ITEMS[nearIt.i].rarity].col;
+      const gIt = nearIt.gear;
+      const txt = gIt ? `[${(RARITY_INFO[gIt.rarity] || RARITY_INFO.common).label}] ${gIt.name}` : nearIt.i < 0 ? 'CORACAO: +2 VIDA' : `${ITEMS[nearIt.i].name}: ${ITEMS[nearIt.i].desc}`;
+      const col = gIt ? (RARITY_INFO[gIt.rarity] || RARITY_INFO.common).col : nearIt.i < 0 ? '#ff8fa3' : RARITY_INFO[ITEMS[nearIt.i].rarity].col;
       ART.pxText(X, txt.slice(0, 42), clamp(nearIt.x, 76, R.w * TS - 76), nearIt.y - 22, col, 'center', 1);
     }
 
@@ -4720,7 +4750,20 @@ function boot() {
   requestAnimationFrame(loop);
 }
 
-boot();
 </script>
+<script src="js/data.js"></script>
+<script src="js/enemies.js"></script>
+<script src="js/regions.js"></script>
+<script src="js/bosses.js"></script>
+<script src="js/lore.js"></script>
+<script src="js/equip.js"></script>
+<script src="js/systems.js"></script>
+<script src="js/systems2.js"></script>
+<script src="js/systems3.js"></script>
+<script src="js/systems4.js"></script>
+<script src="js/systems5.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/ui2.js"></script>
+<script src="js/main.js"></script>
 </body>
 </html>
