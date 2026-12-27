@@ -25,7 +25,7 @@ Actualizado em 2026-12-27. Base anterior publicada: `d4d7a8f` (main) — cadênc
 ## Commits
 
 - Ronda anterior: `d4d7a8f` (main) — base publicada.
-- Ronda actual: ver `git log` na branch `main`; mensagem "Overhaul ABYSS — The Lost Soul: relíquias, chefes, inimigos, menus, PWA e Android".
+- Ronda actual: `96293e2` — "Overhaul ABYSS — The Lost Soul: relíquias, chefes, inimigos, menus, PWA e Android".
 
 ## Testes executados
 
