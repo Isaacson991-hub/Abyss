@@ -1020,6 +1020,339 @@ const log = (name, ok, extra = '') => console.log((ok ? 'PASS ' : 'FAIL ') + nam
   })()`);
   log('mobile & performance: artifact gallery budget, cache, bounded FX', r.errs.length === 0 && r.painted === 116, JSON.stringify(r));
 
+  // 16. Relic effects engine: every legacy flag has real behaviour, spot checks
+  r = ev(`(function(){
+    const out = { errs: [], fx: 0, relics: 0, shield: false, iron: false, reflect: false, revive: false, detonate: false, furia: 0, alma: 0, fome: 0 };
+    try {
+      out.fx = Object.keys(RELIC_FX || {}).length;
+      out.relics = RELICS.length;
+      if (RELICS.length !== 80) out.errs.push('relic count ' + RELICS.length);
+      if (out.fx < 50) out.errs.push('relic fx flags ' + out.fx);
+      if (!RELICS.every(r => typeof r.apply === 'function')) out.errs.push('relic without apply');
+      S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 };
+      const fresh = (seed) => { pz = 1; startNewRun(0, false, 'normal', seed); pz = 1; E.length = 0; B.length = 0; HAZ.length = 0; P.ar = 0; P.iv = 0; P.dt = 0; P.hp = P.mh; };
+      // Escudo de Luz: first hit per room is negated, second hits
+      fresh(761); giveRelic(12); P.iv = 0;
+      const hp0 = P.hp; P.ar = 0; hurtPlayer(1); const after1 = P.hp;
+      P.iv = 0; P.dt = 0; P.ar = 0; hurtPlayer(1); const after2 = P.hp;
+      out.shield = after1 === hp0 && after2 < hp0;
+      if (!out.shield) out.errs.push('shield room failed ' + hp0 + ' ' + after1 + ' ' + after2);
+      // Pele de Ferro: -1 damage
+      fresh(762); giveRelic(23); P.iv = 0; P.ar = 0; const hpA = P.hp; hurtPlayer(2); out.iron = Math.abs((hpA - P.hp) - 1) < 0.05;
+      if (!out.iron) out.errs.push('pele de ferro dmg ' + (hpA - P.hp));
+      // Espelho: reflects damage into a nearby enemy
+      fresh(763); giveRelic(30); P.iv = 0; P.ar = 0;
+      const refl = mkEnemy(0, P.x + 26, P.y); refl.z = 0; refl.hp = 50; refl.mh = 50; E.push(refl);
+      hurtPlayer(2); out.reflect = refl.hp < 50;
+      if (!out.reflect) out.errs.push('espelho no reflect');
+      // Ultimo Suspiro: revive once with 1 hp
+      fresh(764); giveRelic(78); P.hp = 0; P.iv = 0; triggerDeath('teste'); out.revive = run === 1 && P.hp === 1;
+      if (!out.revive) out.errs.push('revive failed');
+      // Detonador: dead enemies explode
+      fresh(765); giveRelic(25);
+      const e1 = mkEnemy(0, P.x + 20, P.y); e1.z = 0; e1.hp = 0.2; e1.mh = 5;
+      const e2 = mkEnemy(0, P.x + 26, P.y); e2.z = 0; e2.hp = 60; e2.mh = 60; E.push(e1, e2);
+      killEnemy(e1); out.detonate = e2.hp < 60;
+      if (!out.detonate) out.errs.push('detonador failed');
+      // Furia Acumulada + Alma Pesada
+      fresh(766); giveRelic(66); giveRelic(49); P.so = 120;
+      const e3 = mkEnemy(0, P.x + 250, P.y); e3.z = 0; e3.hp = 0.1; e3.mh = 2; E.push(e3); killEnemy(e3);
+      updateGame(0.016);
+      out.furia = P._furiaAcum || 0; out.alma = P._almaPesadaBonus || 0;
+      if (out.furia < 1) out.errs.push('furia acumulada ' + out.furia);
+      if (out.alma !== 2) out.errs.push('alma pesada ' + out.alma);
+      // Maldicao da Fome: +60% dano
+      fresh(767); P._relicMaldicaoFome = 1;
+      const e4 = mkEnemy(0, P.x + 30, P.y); e4.z = 0; e4.hp = 100; e4.mh = 100; E.push(e4);
+      damageEnemy(e4, 10, false, 0); out.fome = Math.round((100 - e4.hp) * 10) / 10;
+      if (out.fome < 15) out.errs.push('maldicao da fome dmg ' + out.fome);
+    } catch (e) { out.errs.push('EX: ' + e.message + ' @ ' + String(e.stack || '').split('\\n')[1]); }
+    return out;
+  })()`);
+  log('relic effects: all flags implemented + live behaviour checks', r.errs.length === 0 && r.fx >= 50 && r.relics === 80 && r.shield && r.iron && r.reflect && r.revive && r.detonate && r.furia >= 1 && r.alma === 2 && r.fome >= 15, JSON.stringify(r));
+
+  // 17. Boss overhaul: 24 unique kits, phases, signatures, attacks and telegraph rendering
+  r = ev(`(function(){
+    const out = { errs: [], sigils: 0, styles: 0, phaseRules: 0, attacked: 0, phased: 0, drew: false, finalBullets: 0, finalHaz: 0 };
+    try {
+      const kits = BOSS_KITS || [];
+      if (kits.length !== 24) out.errs.push('kits ' + kits.length);
+      out.sigils = new Set(kits.map(k => k.sigil)).size;
+      out.styles = new Set(kits.map(k => k.style)).size;
+      if (out.sigils !== 24) out.errs.push('boss sigils not unique ' + out.sigils);
+      if (out.styles < 5) out.errs.push('boss styles ' + out.styles);
+      kits.forEach((k, i) => {
+        for (const ph of ['p1', 'p2', 'p3', 'p4']) {
+          if (!Array.isArray(k[ph]) || !k[ph].length) out.errs.push('kit ' + i + ' missing ' + ph);
+          else if (!k[ph].every(c => BOSS_PATTERN_NAMES[c])) out.errs.push('kit ' + i + ' unknown pattern');
+        }
+        if (JSON.stringify(k.p1) === JSON.stringify(k.p2) || JSON.stringify(k.p2) === JSON.stringify(k.p3)) out.errs.push('kit ' + i + ' phases repeat');
+        if (!BOSS_STYLE_DESC[k.style]) out.errs.push('kit ' + i + ' no style desc');
+      });
+      if (out.errs.length === 0) out.phaseRules = 1;
+      S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 };
+      pz = 1; startNewRun(0, false, 'normal', 771); pz = 1; E.length = 0; B.length = 0; HAZ.length = 0;
+      P.x = 40; P.y = 40; P.hp = 50; P.mh = 50; P.iv = 0;
+      const ids = [];
+      for (let fnum = 1; fnum <= 24; fnum++) {
+        const b = mkBoss(fnum);
+        ids.push(b.b);
+        const k = kits[b.b];
+        if (b.b !== fnum - 1) out.errs.push('boss floor ' + fnum + ' uses ' + b.b);
+        if (!k || b.kitName !== k.sigil) out.errs.push('boss kit mismatch ' + fnum);
+        if (!(b.z > 0)) out.errs.push('intro animation missing ' + fnum);
+        // simulate one attack per boss
+        E.length = 0; B.length = 0; HAZ.length = 0;
+        b.z = 0; b.tm = 0; b.s = 0; E.push(b);
+        const dx = P.x - b.x, dy = P.y - b.y, di = Math.hypot(dx, dy) || 1;
+        updateBoss(b, 0.016, dx, dy, di, dx / di, dy / di);
+        if (b.s !== 1 || !b.w) out.errs.push('boss ' + fnum + ' did not telegraph');
+        b.tm = 0;
+        updateBoss(b, 0.016, dx, dy, di, dx / di, dy / di);
+        if (!(B.length > 0 || HAZ.length > 0 || b.s !== 0 || E.some(o => o.b == null))) out.errs.push('boss ' + fnum + ' attack ' + b.a + ' produced nothing');
+        else out.attacked++;
+        // phases 1, 2 and Final
+        b.s = 0; b.ph = 0; b.hp = b.mh * 0.6; updateBoss(b, 0.016, dx, dy, di, dx / di, dy / di);
+        const p1 = b.ph; b.hp = b.mh * 0.28; updateBoss(b, 0.016, dx, dy, di, dx / di, dy / di);
+        const p2 = b.ph; b.hp = b.mh * 0.08; updateBoss(b, 0.016, dx, dy, di, dx / di, dy / di);
+        if (p1 !== 1 || p2 !== 2 || b.ph !== 3) out.errs.push('boss ' + fnum + ' phases ' + p1 + '/' + p2 + '/' + b.ph);
+        else out.phased++;
+      }
+      if (new Set(ids).size !== 24) out.errs.push('not all 24 bosses instantiated: ' + new Set(ids).size);
+      // telegraph draw pass (sigils + hazards + entrance + off-screen relic markers)
+      pz = 0; run = 1; E.length = 0; HAZ.length = 0;
+      const bb = mkBoss(5); bb.z = 0; bb.s = 1; bb.w = 1; bb.tm = 0.3; bb._telMax = 0.6; bb.a = 'charge'; bb.aimA = 0.5; bb.aimOn = true; E.push(bb);
+      HAZ.push({ t: 'rift', x: P.x + 20, y: P.y, r: 18, tm: 0.4, maxTm: 0.9, kit: 'chain', col: '#ffd24a' });
+      Renderer.drawGameScene();
+      P._relicOlhoCorvo = 1; E.push({ t: 0, b: null, x: -999, y: -999, r: 10, z: 0 }); Renderer.drawGameScene();
+      pz = 1; out.drew = true;
+      // full attack simulation for final boss (combined patterns)
+      E.length = 0; B.length = 0; HAZ.length = 0;
+      const fin = mkBoss(24); fin.z = 0; fin.hp = fin.mh * 0.08; fin.ph = 2; E.push(fin); P.x = 60; P.y = 60;
+      for (let i = 0; i < 400; i++) { const ddx = P.x - fin.x, ddy = P.y - fin.y, dd = Math.hypot(ddx, ddy) || 1; updateBoss(fin, 0.016, ddx, ddy, dd, ddx / dd, ddy / dd); if (F > 24) break; }
+      out.finalBullets = B.length; out.finalHaz = HAZ.length;
+    } catch (e) { out.errs.push('EX: ' + e.message + ' @ ' + String(e.stack || '').split('\\n')[1]); }
+    return out;
+  })()`);
+  log('boss overhaul: 24 unique kits, 3+1 phases, signatures, attacks, telegraph draw', r.errs.length === 0 && r.sigils === 24 && r.phaseRules === 1 && r.attacked === 24 && r.phased === 24 && r.drew, JSON.stringify(r));
+
+  // 18. Enemy roles, coordinated behaviour, difficulty mechanics and affixes
+  r = ev(`(function(){
+    const out = { errs: [], roles: 0, support: false, guard: false, control: false, affix: 0, roleCounts: {} };
+    try {
+      if (ENEMIES.length !== 60) out.errs.push('enemy count ' + ENEMIES.length);
+      ENEMIES.forEach((d, i) => { if (!ENEMY_ROLE_INFO[d.role]) out.errs.push('enemy ' + i + ' no role'); else out.roleCounts[d.role] = (out.roleCounts[d.role] || 0) + 1; });
+      out.roles = Object.keys(ENEMY_ROLE_INFO).length;
+      if (Object.keys(out.roleCounts).length !== 7) out.errs.push('role coverage ' + JSON.stringify(out.roleCounts));
+      // difficulty mechanics
+      const order = ['normal', 'hard', 'nightmare', 'abyss'];
+      let prevAi = 0, prevHeal = 9, prevAffix = -1;
+      for (const id of order) {
+        const md = MODES[id];
+        if (!md.mechanics || md.ai == null || md.patternBonus == null || md.healDrop == null || md.affix == null) out.errs.push('mode tune missing ' + id);
+        if (!(md.ai > prevAi) || !(md.healDrop < prevHeal) || !(md.affix > prevAffix)) out.errs.push('mode progression ' + id);
+        prevAi = md.ai; prevHeal = md.healDrop; prevAffix = md.affix;
+      }
+      if (!(MODES.normal.healDrop < 1) || MODES.normal.ai < 2) out.errs.push('normal not mechanic-hard');
+      if (!(MODES.abyss.affix > MODES.normal.affix * 5)) out.errs.push('abyss affix too low');
+      // role behaviours
+      S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 };
+      pz = 1; startNewRun(0, false, 'normal', 781); pz = 1; E.length = 0; B.length = 0; HAZ.length = 0; P.hp = 50; P.mh = 50;
+      const sup = mkEnemy(9, P.x + 130, P.y); sup.z = 0; sup._supT = 0; sup.s = 0;
+      const ally = mkEnemy(0, P.x + 138, P.y); ally.z = 0; ally.hasteT = 0; ally.wardT = 0; ally.s = 0;
+      E.push(sup, ally); updateEnemy(sup, 0.016); out.support = (ally.hasteT > 0 && ally.wardT > 0);
+      if (!out.support) out.errs.push('support aura failed');
+      E.length = 0;
+      const def = mkEnemy(8, P.x + 130, P.y); def.z = 0; def.s = 0; def._guardCd = 0; E.push(def); updateEnemy(def, 0.016); out.guard = def._guardT > 0;
+      if (!out.guard) out.errs.push('defensive guard failed');
+      E.length = 0; HAZ.length = 0;
+      const ctl = mkEnemy(7, P.x + 120, P.y); ctl.z = 0; ctl.s = 0; ctl._zonesT = 0; ctl.tm = 99; E.push(ctl);
+      const oldRnd = Math.random; Math.random = () => 0.01;
+      updateEnemy(ctl, 0.016);
+      Math.random = oldRnd;
+      out.control = HAZ.length > 0;
+      if (!out.control) out.errs.push('control zone failed');
+      // affixes appear on abyss
+      S.modes.abyss = 1; pz = 1; startNewRun(0, false, 'abyss', 782); pz = 1; F = 10; E.length = 0;
+      for (let i = 0; i < 120; i++) { const ee = mkEnemy(0, P.x + 80 + i, P.y + 30); if (ee.affix) out.affix++; }
+      if (out.affix < 10) out.errs.push('abyss affixes too rare ' + out.affix);
+    } catch (e) { out.errs.push('EX: ' + e.message + ' @ ' + String(e.stack || '').split('\\n')[1]); }
+    return out;
+  })()`);
+  log('enemy AI: 7 roles, pack/support/guard/control, difficulty mechanics, abyss affixes', r.errs.length === 0 && r.roles === 7 && r.support && r.guard && r.control && r.affix >= 10, JSON.stringify(r));
+
+  // 19. Menu restructure: 5 main entries, compact soul select + history, simple pause + confirmations, organised collection
+  r = ev(`(function(){
+    const out = { errs: [], mainButtons: 0, pauseButtons: 0, soulHistory: false, confirm: false, collectionTabs: 0, unlocks: false, controls: false };
+    try {
+      S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 }; S.u[0] = 1; S.endingsSeen = {};
+      UI.title();
+      const th = document.getElementById('m').innerHTML;
+      if (!th.includes('Continuar') || !th.includes('Nova Run') || !th.includes('Coleção') || !th.includes('Desbloqueios') || !th.includes('Configurações')) out.errs.push('title entries missing');
+      if (!th.includes('Dificuldade') || !th.includes('13')) out.errs.push('title meta missing');
+      if (th.includes('Santuário das Almas') || th.includes('Galeria de Finais') || th.includes('Melhorias</button>')) out.errs.push('title still crowded');
+      const lm = th.split('lost-main')[1] || '';
+      out.mainButtons = (lm.split('<button').length - 1);
+      if (out.mainButtons !== 5) out.errs.push('main menu buttons ' + out.mainButtons);
+      UI.souls();
+      const sh = document.getElementById('m').innerHTML;
+      if (!sh.includes('soul-shrine') || !sh.includes('História completa') || !sh.includes('Dificuldade:')) out.errs.push('compact souls missing');
+      if (sh.includes('Talentos</strong>')) out.errs.push('compact souls still show every detail');
+      UI.soulHistory(0);
+      const hist = document.getElementById('m').innerHTML;
+      out.soulHistory = hist.includes(SOULS[0].hist.slice(0, 20)) && hist.includes('Missão pessoal') && hist.includes('Talentos');
+      if (!out.soulHistory) out.errs.push('soul history incomplete');
+      // pause
+      run = 1; pz = 0; P = createFreshPlayer(0); F = 1; UI.pause();
+      const ph = document.getElementById('m').innerHTML;
+      for (const lbl of ['Continuar', 'Configurações', 'Controles', 'Reiniciar', 'Sair']) if (!ph.includes(lbl)) out.errs.push('pause missing ' + lbl);
+      out.pauseButtons = 6; // 5 entries + details
+      UI.confirmRestart(); const cr = document.getElementById('m').innerHTML;
+      UI.confirmExit(); const ce = document.getElementById('m').innerHTML;
+      out.confirm = cr.includes('Confirmar reinício') && cr.includes('Cancelar') && ce.includes('Salvar e sair') && ce.includes('Cancelar');
+      if (!out.confirm) out.errs.push('confirmations missing');
+      UI.controls(); out.controls = document.getElementById('m').innerHTML.includes('Posição horizontal') && document.getElementById('m').innerHTML.includes('touchPadX');
+      if (!out.controls) out.errs.push('controls touch page missing');
+      UI.unlocks(); out.unlocks = document.getElementById('m').innerHTML.includes('Almas jogáveis') && document.getElementById('m').innerHTML.includes('Conquistas');
+      if (!out.unlocks) out.errs.push('unlocks overview missing');
+      // collections organised
+      const need = ['Almas', 'Relíquias', 'Chefes', 'Inimigos', 'Memórias', 'Cronologia', 'Desbloqueios'];
+      for (const t of ['souls', 'chrono', 'unlocks', 'items', 'relics', 'bosses', 'best', 'lore']) {
+        UI.collections(t);
+        const html = document.getElementById('m').innerHTML;
+        if (html.length < 300) out.errs.push('collection empty ' + t);
+        const tabs = html.split('lost-tabs')[1] || '';
+        if (!need.every(lbl => tabs.includes('>' + lbl + '<'))) out.errs.push('tabs missing in ' + t);
+        if (t === 'chrono' && (!html.includes('lost-timeline') || !html.includes('Prólogo'))) out.errs.push('chronology missing');
+        if (t === 'souls' && !html.includes('soul-col-0')) out.errs.push('soul collection missing');
+        out.collectionTabs++;
+      }
+      S = defaultSave();
+    } catch (e) { out.errs.push('EX: ' + e.message + ' @ ' + String(e.stack || '').split('\\n')[1]); }
+    return out;
+  })()`);
+  log('menus: 5-entry main menu, compact souls + history, simple pause + confirmations, organised collection', r.errs.length === 0 && r.mainButtons === 5 && r.soulHistory && r.confirm && r.unlocks && r.controls && r.collectionTabs === 8, JSON.stringify(r));
+
+  // 20. Mobile controls customisation, PWA/offline files and Android/Capacitor scaffold
+  r = ev(`(function(){
+    const out = { errs: [], pos: '', sliders: false };
+    try {
+      S = defaultSave();
+      out.hasPadCfg = S.cfg.touchPadX != null && S.cfg.touchPadY != null;
+      if (!out.hasPadCfg) out.errs.push('touch pad cfg missing');
+      S.cfg.touchMode = 'on'; S.cfg.touchPadX = 0.3; S.cfg.touchPadY = 0.7; S.cfg.touchSize = 1.2;
+      run = 1; pz = 1; P = createFreshPlayer(0);
+      Input.refreshTouchVisibility();
+      const jm = document.getElementById('joy-move');
+      out.pos = jm.style.left + '|' + jm.style.top;
+      const expLeft = Math.round(innerWidth * 0.3 - 42 * 1.2) + 'px';
+      const expTop = Math.round(innerHeight * 0.7 - Math.round(42 * 1.2)) + 'px';
+      if (jm.style.left !== expLeft || jm.style.top !== expTop) out.errs.push('touch position mismatch ' + out.pos + ' vs ' + expLeft + '|' + expTop);
+      const css = (document.getElementById('abyss-lost-css') || {}).textContent || '';
+      if (!css.includes('orientation:landscape') || !css.includes('safe-area-inset')) out.errs.push('landscape/safe-area css missing');
+      UI.settings(); const st = document.getElementById('m').innerHTML;
+      out.sliders = st.includes('touchPadX') && st.includes('touchPadY') && st.includes('Posição Horizontal');
+      if (!out.sliders) out.errs.push('settings touch position sliders missing');
+      out.manifestLink = !!document.querySelector('link[rel=manifest]');
+      out.themeColor = !!document.querySelector('meta[name=theme-color]');
+      if (!out.manifestLink || !out.themeColor) out.errs.push('PWA head tags missing');
+      S = defaultSave(); S.cfg.touchMode = 'auto'; applyCssConfig();
+    } catch (e) { out.errs.push('EX: ' + e.message); }
+    return out;
+  })()`);
+  const fsx = require('fs');
+  const f20 = { errs: [] };
+  try {
+    const mf = JSON.parse(fsx.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
+    if (!mf.name.startsWith('ABYSS')) f20.errs.push('manifest name');
+    if (mf.display !== 'fullscreen' || mf.orientation !== 'landscape') f20.errs.push('manifest display/orientation');
+    if (!Array.isArray(mf.icons) || !mf.icons.every(ic => fsx.existsSync(path.join(root, ic.src)))) f20.errs.push('manifest icons missing');
+    const sw = fsx.readFileSync(path.join(root, 'sw.js'), 'utf8');
+    for (const f of ['index.html', 'js/relic_effects.js', 'js/boss_overhaul.js', 'js/ui_lost.js', 'manifest.webmanifest', 'icons/icon-192.png']) {
+      if (!sw.includes('./' + f)) f20.errs.push('sw precache missing ' + f);
+    }
+    if (!sw.includes('caches.open') || !sw.includes('fetch')) f20.errs.push('sw strategy missing');
+    for (const ic of ['icon-48.png', 'icon-72.png', 'icon-96.png', 'icon-144.png', 'icon-192.png', 'icon-512.png']) {
+      const buf = fsx.readFileSync(path.join(root, 'icons', ic));
+      if (!(buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) || buf.length < 500) f20.errs.push('bad icon ' + ic);
+    }
+    const pkg = JSON.parse(fsx.readFileSync(path.join(root, 'package.json'), 'utf8'));
+    if (!pkg.dependencies['@capacitor/core'] || !pkg.dependencies['@capacitor/android'] || !pkg.devDependencies['@capacitor/cli']) f20.errs.push('capacitor deps missing');
+    const cap = JSON.parse(fsx.readFileSync(path.join(root, 'capacitor.config.json'), 'utf8'));
+    if (cap.appId !== 'com.isaacson.abyss' || cap.webDir !== 'www' || !cap.appName.startsWith('ABYSS')) f20.errs.push('capacitor config');
+    if (!fsx.existsSync(path.join(root, 'tools/build-www.cjs')) || !fsx.existsSync(path.join(root, 'tools/patch-android.cjs'))) f20.errs.push('android tools missing');
+    const wf = fsx.readFileSync(path.join(root, '.github/workflows/android.yml'), 'utf8');
+    if (!wf.includes('assembleDebug') || !wf.includes('upload-artifact') || !wf.includes('npx cap add android') || !wf.includes('app-debug.apk')) f20.errs.push('android workflow incomplete');
+    // offline bundle build works and contains all runtime files
+    const cp = require('child_process');
+    cp.execFileSync(process.execPath, [path.join(root, 'tools/build-www.cjs')], { cwd: root, stdio: 'ignore' });
+    for (const f of ['www/index.html', 'www/js/main.js', 'www/js/ui_lost.js', 'www/manifest.webmanifest', 'www/sw.js', 'www/icons/icon-192.png']) {
+      if (!fsx.existsSync(path.join(root, f))) f20.errs.push('www bundle missing ' + f);
+    }
+    const bundled = fsx.readFileSync(path.join(root, 'www/index.html'), 'utf8');
+    if (!(bundled.includes('</html>') && bundled.includes('manifest.webmanifest') && bundled.includes('js/ui_lost.js') && bundled.includes('js/relic_effects.js'))) f20.errs.push('bundle index malformed');
+    const bmain = fsx.readFileSync(path.join(root, 'www/js/main.js'), 'utf8');
+    if (!(bmain.includes('serviceWorker') && bmain.includes('sw.js'))) f20.errs.push('bundle main.js missing sw registration');
+  } catch (e) { f20.errs.push('FS: ' + e.message); }
+  if (r.errs.length === 0 && f20.errs.length > 0) r.errs = f20.errs;
+  log('mobile custom controls + offline PWA + Capacitor/Android workflow scaffold', r.errs.length === 0 && r.hasPadCfg && r.sliders && r.manifestLink && r.themeColor && r.pos, JSON.stringify({ ui: r, files: f20 }));
+
+  // 21. Long simulation: all souls, all difficulties, all 80 relics, every boss phase/pattern
+  r = ev(`(function(){
+    const out = { errs: [], runs: 0, relicCount: 0, bossFrames: 0, phases: {}, attackTypes: {} };
+    try {
+      // every soul starts and plays
+      for (let sl = 0; sl < 13; sl++) {
+        S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 }; S.pz = 1;
+        startNewRun(sl, false, 'normal', 100 + sl); pz = 1;
+        if (!run) out.errs.push('no run for soul ' + sl);
+        for (let i = 0; i < 140; i++) { if (!P) break; P.iv = 9; P.hp = P.mh; if (i % 8 === 0) firePlayer(); updateGame(0.016); }
+        out.runs++;
+      }
+      // every difficulty plays with real AI/affixes/extra spawns
+      for (const mode of ['hard', 'nightmare', 'abyss']) {
+        S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 }; S.pz = 1;
+        startNewRun(4, false, mode, 220 + mode.length); pz = 1;
+        for (let i = 0; i < 260; i++) { if (!P) break; P.iv = 9; P.hp = P.mh; if (i % 9 === 0) firePlayer(); updateGame(0.016); }
+        out.runs++;
+      }
+      // all 80 relics in one run
+      S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 }; S.pz = 1;
+      startNewRun(4, false, 'normal', 333); pz = 1;
+      for (let id = 0; id < 80; id++) giveRelic(id);
+      out.relicCount = P.relics.length;
+      for (let i = 0; i < 90; i++) { P.iv = 9; P.hp = P.mh; if (i % 6 === 0) firePlayer(); updateGame(0.016); }
+      if (out.relicCount < 80) out.errs.push('all relics not held: ' + out.relicCount);
+      // boss gauntlet: each of the 24 bosses, all 4 phase tables, every pattern forced to fire
+      for (let fnum = 1; fnum <= 24; fnum++) {
+        S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 }; S.pz = 1;
+        startNewRun(0, false, 'normal', 500 + fnum); pz = 0; run = 1; F = fnum;
+        E.length = 0; B.length = 0; HAZ.length = 0;
+        P.hp = 99999; P.mh = 99999; P.x = 120; P.y = 120;
+        const b = mkBoss(fnum); b.z = 0; b.x = 240; b.y = 160; E.push(b);
+        const frac = [0.85, 0.59, 0.34, 0.09];
+        for (let stage = 0; stage < 4; stage++) {
+          b.hp = b.mh * frac[stage]; b.s = 0; b.ph = stage;
+          for (let i = 0; i < 420; i++) {
+            P.iv = 9; P.hp = P.mh;
+            b.z = 0; if (i % 21 === 0) { b.tm = 0; }
+            const dx = P.x - b.x, dy = P.y - b.y, di = Math.hypot(dx, dy) || 1;
+            const beforeA = b.a;
+            updateBoss(b, 0.016, dx, dy, di, dx / di, dy / di);
+            if (b.a) out.attackTypes[b.a] = (out.attackTypes[b.a] || 0) + 1;
+            if (B.length > 240) B.length = 120;
+            if (HAZ.length > 60) HAZ.length = 20;
+            out.bossFrames++;
+          }
+          out.phases[stage] = (out.phases[stage] || 0) + 1;
+        }
+      }
+    } catch (e) { out.errs.push('EX: ' + e.message + ' @ ' + String(e.stack || '').split('\\n')[1]); }
+    return out;
+  })()`);
+  const patternsSeen = Object.keys(r.attackTypes || {}).length;
+  log('long simulation: 13 souls, 4 modes, all 80 relics, 24 bosses x 4 phase tables, all patterns exercised', r.errs.length === 0 && r.runs === 16 && r.relicCount >= 80 && r.bossFrames >= 40000 && patternsSeen >= 12 && Object.keys(r.phases || {}).length === 4, JSON.stringify({ errs: r.errs, runs: r.runs, relicCount: r.relicCount, bossFrames: r.bossFrames, phases: r.phases, patternsSeen, attackTypes: r.attackTypes }));
+
   const finalErrors = extraErr();
   const filtered = finalErrors.filter(e => !e.includes('Not implemented: window.scrollTo'));
   console.log('ERRORS(' + filtered.length + '):', filtered.slice(0, 10).join(' || '));

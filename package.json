@@ -1,0 +1,20 @@
+{
+  "name": "abyss-the-lost-soul",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ABYSS — The Lost Soul: roguelike sombrio standalone com build Android via Capacitor.",
+  "scripts": {
+    "build:www": "node tools/build-www.cjs",
+    "cap:add": "npx cap add android",
+    "cap:sync": "npm run build:www && npx cap sync android",
+    "apk:debug": "npm run cap:sync && cd android && ./gradlew assembleDebug",
+    "test": "node tests/node.test.cjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/core": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.0.0"
+  }
+}

@@ -184,7 +184,7 @@ function sanitizeSave(raw) {
     base.cfg.vfx = Math.floor(N(c.vfx, 2, 0, 2)); base.cfg.gfx = Math.floor(N(c.gfx, 2, 0, 2));
     base.cfg.touchMode = ['auto', 'on', 'off'].includes(c.touchMode) ? c.touchMode : 'auto';
     base.cfg.joyMode = ['float', 'fixed'].includes(c.joyMode) ? c.joyMode : 'float';
-    base.cfg.touchSize = N(c.touchSize, 1, 0.75, 1.35); base.cfg.touchAlpha = N(c.touchAlpha, 0.78, 0.35, 1);
+    base.cfg.touchSize = N(c.touchSize, 1, 0.75, 1.35); base.cfg.touchAlpha = N(c.touchAlpha, 0.78, 0.35, 1); base.cfg.touchPadX = N(c.touchPadX, 0.16, 0.05, 0.45); base.cfg.touchPadY = N(c.touchPadY, 0.88, 0.55, 0.95);
     base.cfg.mouseAim = c.mouseAim ? 1 : 0;
   } else if (!base.sn) base.cfg.mute = 1;
   base.activeRun = sanitizeRunSnapshot(raw.activeRun);

@@ -3,6 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0714">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ABYSS">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <title>ABYSS — The Lost Soul: Definitive Edition</title>
 <style>
 :root{
@@ -439,6 +447,8 @@ const defaultCfg = () => ({
   joyMode: 'float',  // 'float' | 'fixed'
   touchSize: 1,
   touchAlpha: 0.78,
+  touchPadX: 0.16,
+  touchPadY: 0.88,
   mouseAim: 0
 });
 
@@ -628,6 +638,8 @@ function sanitizeSave(raw) {
     base.cfg.joyMode = ['float', 'fixed'].includes(c.joyMode) ? c.joyMode : 'float';
     base.cfg.touchSize = num(c.touchSize, 1, 0.75, 1.35);
     base.cfg.touchAlpha = num(c.touchAlpha, 0.78, 0.35, 1);
+    base.cfg.touchPadX = num(c.touchPadX, 0.16, 0.05, 0.45);
+    base.cfg.touchPadY = num(c.touchPadY, 0.88, 0.55, 0.95);
     base.cfg.mouseAim = c.mouseAim ? 1 : 0;
   } else if (!base.sn) {
     base.cfg.mute = 1;
@@ -688,6 +700,8 @@ function applyCssConfig() {
   r.setProperty('--ui-scale', S.cfg.uiScale);
   r.setProperty('--touch-size', S.cfg.touchSize);
   r.setProperty('--touch-alpha', S.cfg.touchAlpha);
+  r.setProperty('--pad-x', S.cfg.touchPadX == null ? 0.16 : S.cfg.touchPadX);
+  r.setProperty('--pad-y', S.cfg.touchPadY == null ? 0.88 : S.cfg.touchPadY);
 }
 
 /* ============================================================================
@@ -4350,13 +4364,16 @@ const Input = (() => {
     jMove.classList.toggle('fixed', fixed);
     jAim.classList.toggle('fixed', fixed);
     const sz = S.cfg.touchSize;
+    const px = S.cfg.touchPadX == null ? 0.16 : S.cfg.touchPadX;
+    const py = S.cfg.touchPadY == null ? 0.88 : S.cfg.touchPadY;
+    const half = Math.round(42 * sz);
     if (moveTouchId === null) {
-      jMove.style.left = Math.round(64 * sz) + 'px';
-      jMove.style.top = Math.round(innerHeight - 70 * sz) + 'px';
+      jMove.style.left = Math.round(innerWidth * px - half) + 'px';
+      jMove.style.top = Math.round(innerHeight * py - half) + 'px';
     }
     if (aimTouchId === null) {
-      jAim.style.left = Math.round(innerWidth - 134 * sz) + 'px';
-      jAim.style.top = Math.round(innerHeight - 70 * sz) + 'px';
+      jAim.style.left = Math.round(innerWidth * (1 - px) - half) + 'px';
+      jAim.style.top = Math.round(innerHeight * py - half) + 'px';
     }
   }
 
@@ -4880,6 +4897,8 @@ const UI = (() => {
         </div>
         <div class="cfg-row"><label>Tamanho dos Controles Touch</label><input type="range" min="75" max="135" value="${Math.round(c.touchSize * 100)}" oninput="S.cfg.touchSize=this.value/100;applyCssConfig();Input.refreshTouchVisibility();saveState()"></div>
         <div class="cfg-row"><label>Opacidade dos Controles Touch</label><input type="range" min="35" max="100" value="${Math.round(c.touchAlpha * 100)}" oninput="S.cfg.touchAlpha=this.value/100;applyCssConfig();saveState()"></div>
+        <div class="cfg-row"><label>Posição Horizontal dos Controles</label><input type="range" min="5" max="45" value="${Math.round((c.touchPadX == null ? 0.16 : c.touchPadX) * 100)}" oninput="S.cfg.touchPadX=this.value/100;Input.refreshTouchVisibility();saveState()"></div>
+        <div class="cfg-row"><label>Posição Vertical dos Controles</label><input type="range" min="55" max="95" value="${Math.round((c.touchPadY == null ? 0.88 : c.touchPadY) * 100)}" oninput="S.cfg.touchPadY=this.value/100;Input.refreshTouchVisibility();saveState()"></div>
         <div class="cfg-row"><label>Mirar com Mouse (Desktop)</label><button class="btn sm" onclick="S.cfg.mouseAim=S.cfg.mouseAim?0:1;saveState();UI.settings(${returnToPause})">${c.mouseAim ? 'Ligado' : 'Desligado'}</button></div>
         ${!returnToPause ? `<div class="cfg-row"><label style="color:var(--accent)">Apagar Progresso Local</label><button class="btn sm primary" onclick="UI.confirmReset()">Reiniciar Save</button></div>` : ''}
       </div>
@@ -5140,7 +5159,11 @@ function boot() {
 <script src="js/cadence.js"></script>
 <script src="js/artifact_art.js"></script>
 <script src="js/artifact_combos.js"></script>
+<script src="js/relic_effects.js"></script>
+<script src="js/boss_overhaul.js"></script>
+<script src="js/enemy_ai_overhaul.js"></script>
 <script src="js/ui3.js"></script>
+<script src="js/ui_lost.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
