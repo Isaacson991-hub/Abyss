@@ -509,6 +509,64 @@ const EndingCinema = (() => {
   };
 
   /* ---------- Collections: endings, relics, discoveries ---------- */
+  const artFilters = { items: 'all', relics: 'all' };
+  UI._artFilter = function (tab, fam) {
+    artFilters[tab] = fam || 'all';
+    AudioEngine.sfx('click');
+    UI.collections(tab);
+  };
+  UI._artOpen = function (key) {
+    const parts = String(key || '').split(':');
+    const tab = parts[0] === 'relic' ? 'relics' : 'items';
+    const a = window.AART && AART.CATALOG ? AART.CATALOG[key] : null;
+    if (!a || !AART.isDiscovered(a.kind, a.id)) { toast('Artefato ainda não descoberto.'); return; }
+    AudioEngine.sfx('click');
+    UIx.render(`
+      <div class="panel-head"><h2>${esc(a.name)}</h2><button class="btn sm" onclick="UI.collections('${tab}')">Voltar</button></div>
+      <div class="panel-body">
+        <div class="art-detail">${AART.cardHTML(a.kind, a.id, { forceKnown: true, reaction: a.kind === 'relic' ? (SOULS[S.selectedSoul || 0].name + ': “' + reactionFor(S.selectedSoul || 0, a.id) + '”') : '' })}</div>
+        <div class="muted" style="font-size:10.5px">Família: ${esc(AART.FAMILIES[a.family].name)} — ${esc(AART.FAMILIES[a.family].desc)}</div>
+      </div>`);
+    try { if (typeof ArtLoop !== 'undefined') ArtLoop.play(); } catch (_) {}
+  };
+  function artGalleryHTML(kind) {
+    const tab = kind === 'relics' ? 'relics' : 'items';
+    const list = kind === 'relics' ? RELICS : ITEMS;
+    const ckind = kind === 'relics' ? 'relic' : 'item';
+    const famKey = artFilters[tab] || 'all';
+    const sid = clamp((P && run) ? P.soulId : S.selectedSoul, 0, 12);
+    /* family tabs with discovered/total counts */
+    const famCount = k => list.filter((_, i) => (AART.CATALOG[ckind + ':' + i] || {}).family === k).length;
+    const famTabs = `<div class="art-fam-tabs">
+      <button class="art-fam-tab ${famKey === 'all' ? 'active' : ''}" style="--fam:#8b5cf6" onclick="UI._artFilter('${tab}','all')">Todas (${list.length})</button>` +
+      Object.values(ART_FAMILIES).map(f => `<button class="art-fam-tab ${famKey === f.key ? 'active' : ''}" style="--fam:${f.col}" onclick="UI._artFilter('${tab}','${f.key}')">${esc(f.name)} (${famCount(f.key)})</button>`).join('') +
+      `</div>`;
+    const cards = list.map((_, i) => {
+      const m = AART.CATALOG[ckind + ':' + i];
+      if (!m) return '';
+      if (famKey !== 'all' && m.family !== famKey) return '';
+      const found = AART.isDiscovered(ckind, i);
+      if (ckind === 'relic') {
+        const disc = S.discoveries || {};
+        const reaction = found && disc['react_' + sid + '_' + i]
+          ? `${SOULS[sid].name}: “${reactionFor(sid, i)}”`
+          : (found ? `${SOULS[sid].name}: reação ainda não registrada com esta alma.` : '');
+        return `<div onclick="UI._artOpen('relic:${i}')" style="cursor:pointer">${AART.cardHTML('relic', i, { reaction })}</div>`;
+      }
+      return `<div onclick="UI._artOpen('item:${i}')" style="cursor:pointer">${AART.cardHTML('item', i, {})}</div>`;
+    }).join('');
+    const discovered = AART.discoveredCount(kind === 'relics' ? 'relic' : 'item');
+    const combosN = (typeof artCombosFoundCount === 'function') ? artCombosFoundCount() : 0;
+    const totalCombos = (typeof ARTIFACT_PAIR_SYNERGIES !== 'undefined') ? (ARTIFACT_PAIR_SYNERGIES.length + ARTIFACT_SECRET_COMBOS.length) : 0;
+    return `<div class="art-head-row">
+        <span class="badge">Registrados: ${discovered}/${list.length}</span>
+        <span class="badge">Combinações encontradas: ${combosN}/${totalCombos}</span>
+        <span class="muted" style="font-size:10.5px">${kind === 'relics' ? 'Relíquias' : 'Artefatos'} · 7 famílias visuais · toque em um cartão para ampliar</span>
+      </div>
+      ${famTabs}
+      <div class="muted" style="font-size:10.5px;margin-bottom:6px">${esc((ART_FAMILIES[famKey] || {}).desc || 'Cada família tem uma linguagem visual própria; cada objeto tem silhueta, paleta, animação e história únicas.')}</div>
+      <div class="art-grid">${cards}</div>`;
+  }
   UI.collections = function (tab = 'items') {
     let content = '';
     const tabs = [
@@ -516,26 +574,9 @@ const EndingCinema = (() => {
       ['lore', 'Memórias'], ['npc', 'Habitantes'], ['ends', 'Finais'], ['disc', 'Descobertas'], ['syn', 'Sinergias']
     ];
     if (tab === 'items') {
-      const disc = Object.keys(S.codexItems || {}).length;
-      content = `<div class="muted">Descobertos: ${disc}/${ITEMS.length}</div><div class="card-grid">` +
-        ITEMS.map((it, i) => {
-          const ok = Boolean(S.codexItems[i]);
-          const rar = RARITY_INFO[it.rarity];
-          return `<div class="card ${ok ? '' : 'locked'}"><div class="card-title"><span class="${ok ? rar.cls : ''}">${ok ? esc(it.name) : '???'}</span><span class="badge ${ok ? rar.cls : ''}">${rar.label}</span></div><div class="muted">${ok ? esc(it.desc) : 'Encontre este artefato no Abismo para registrá-lo.'}</div></div>`;
-        }).join('') + `</div>`;
+      content = artGalleryHTML('items');
     } else if (tab === 'relics') {
-      const sid = clamp((P && run) ? P.soulId : S.selectedSoul, 0, 12);
-      const disc = S.discoveries || {};
-      const seen = RELICS.filter(r => disc['react_' + sid + '_' + r.id]).length;
-      content = `<div class="muted">Relíquias: ${RELICS.length} · Reações de ${esc(SOULS[sid].name)} registradas: ${seen}/${RELICS.length} · ${SOUL_RELIC_BONDS.filter(b => b.soul === sid).length} vínculo(s) de alma</div>
-        <div style="display:flex;flex-direction:column;gap:6px">` +
-        RELICS.map(r => {
-          const known = Boolean(disc['react_' + sid + '_' + r.id]);
-          return `<div class="relic-row"><div><div class="r-name">${esc(r.name)} <span class="muted" style="font-weight:400">#${r.id}</span></div>
-            <div class="r-desc">${esc(r.desc)}</div>
-            <div style="margin-top:3px">${(r.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
-            ${known ? `<div class="r-react">${esc(SOULS[sid].name)}: “${esc(reactionFor(sid, r.id))}”</div>` : `<div class="r-desc" style="opacity:.65">Reação desta alma ainda não descoberta.</div>`}</div></div>`;
-        }).join('') + `</div>`;
+      content = artGalleryHTML('relics');
     } else if (tab === 'best') {
       const seen = Object.keys(S.codexEnemies || {}).length;
       content = `<div class="muted">Criaturas registradas: ${seen}/${ENEMIES.length} · Fraquezas são reveladas ao acertar o elemento certo.</div><div class="card-grid">` +
@@ -609,7 +650,17 @@ const EndingCinema = (() => {
         return `<div class="rel-line"><span class="${ok ? 'ok' : 'no'}">${ok ? '✔' : '·'}</span> <strong>${esc((SOULS[m.soul] || {}).name || 'Alma')}</strong>: ${ok ? esc(m.title) : 'Fragmento do passado oculto'}</div>`;
       }).join('');
       const endMem = SOUL_ENDINGS.map(e => `<div class="rel-line"><span class="${endingUnlocked(e.soul) ? 'ok' : 'no'}">${endingUnlocked(e.soul) ? '✔' : '·'}</span> <strong>${esc(SOULS[e.soul].name)}</strong>: ${endingUnlocked(e.soul) ? esc(e.memory.title) : 'Memória final oculta'}</div>`).join('');
-      content = `<div class="muted">Descobertas secretas: ${Object.keys(disc).length} registros · ${cursedCount} maldições domadas</div>
+      let artSyn = '', artSec = '';
+      if (typeof artifactComboSummary === 'function') {
+        const sum = artifactComboSummary();
+        const foundN = artCombosFoundCount();
+        artSyn = sum.pairs.map(c => `<div class="rel-line"><span class="${c.found ? 'ok' : 'no'}">${c.found ? '✔' : '·'}</span> ${c.found ? `<strong>${esc(c.name)}</strong> — ${esc(c.desc)} <span class="muted">[${esc(c.parts)}]</span>` : 'Combinação de artefatos oculta'}</div>`).join('');
+        artSec = sum.secrets.map(c => `<div class="rel-line"><span class="${c.found ? 'ok' : 'no'}">${c.found ? '✦' : '·'}</span> ${c.found ? `<strong>${esc(c.name)}</strong> — ${esc(c.desc)}` : 'Transformação de artefatos oculta · requer artefatos específicos'}</div>`).join('');
+        content = `<div class="muted">Descobertas secretas: ${Object.keys(disc).length} registros · ${cursedCount} maldições domadas · Combinações de artefatos: ${foundN}/${ARTIFACT_PAIR_SYNERGIES.length + ARTIFACT_SECRET_COMBOS.length}</div>
+        <div class="ornament">✦ SINERGIAS DE ARTEFATOS ✦</div>
+        <div class="rel-col">${artSyn}</div>
+        <div class="ornament">✦ TRANSFORMAÇÕES SECRETAS ✦</div>
+        <div class="rel-col">${artSec}</div>
         <div class="ornament">✦ VÍNCULOS ALMA–RELÍQUIA ✦</div>
         <div class="rel-col">${bondList}</div>
         <div class="ornament">✦ TRANSFORMAÇÕES OCULTAS ✦</div>
@@ -618,6 +669,9 @@ const EndingCinema = (() => {
           <div class="rel-col"><h4>Fragmentos do Passado</h4>${memoryList}</div>
           <div class="rel-col"><h4>Memórias dos Finais</h4>${endMem}</div>
         </div>`;
+      } else {
+        content = `<div class="muted">Descobertas secretas: ${Object.keys(disc).length} registros</div>`;
+      }
     } else {
       content = `<div class="muted">Sinergias de relíquias descobertas: ${Object.keys(S.synergies || {}).length}/${SYNERGIES.length}</div><div class="card-grid">` +
         SYNERGIES.map(sy => {
@@ -631,6 +685,13 @@ const EndingCinema = (() => {
         <div class="tabs">${tabs.map(([k, lbl]) => `<button class="tab ${tab === k ? 'active' : ''}" onclick="UI.collections('${k}')">${lbl}</button>`).join('')}</div>
         ${content}
       </div>`);
+    // paint artifact portraits + idle animation
+    if (tab === 'items' || tab === 'relics') {
+      try { if (window.AART) AART.paint(document.getElementById('m') || document, 0.5); } catch (_) {}
+      try { if (typeof ArtLoop !== 'undefined') ArtLoop.play(); } catch (_) {}
+    } else {
+      try { if (typeof ArtLoop !== 'undefined') ArtLoop.stop(); } catch (_) {}
+    }
     // paint ending thumbnails
     if (tab === 'ends') {
       SOUL_ENDINGS.forEach(e => {

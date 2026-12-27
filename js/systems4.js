@@ -217,7 +217,9 @@ saveRunSnapshot = function () {
       lvl: p.lvl, xp: p.xp, ap: p.ap, tp: p.tp, attrs: Object.assign({}, p.attrs), tal: [...p.tal], el: p.el, gearEl: p.gearEl,
       corr: p.corr, st: Object.assign({}, p.st), mats: Object.assign({}, p.mats),
       gear: p.gear.map(g => Object.assign({}, g)), equipped: Object.assign({}, p.equipped), gearSeq: p.gearSeq || 1,
-      choices: [...(p.choices || [])], qprog: Object.assign({}, p.qprog || {}), gearAr: p.gearAr || 0
+      choices: [...(p.choices || [])], qprog: Object.assign({}, p.qprog || {}), gearAr: p.gearAr || 0,
+      cadV: p.cadV || 2, relics: [...(p.relics || [])], maxAmmo: p.maxAmmo || 12, ammo: p.ammo == null ? 12 : p.ammo,
+      reloadDur: p.reloadDur || 1.5, reloadT: p.reloadT || 0
     }
   };
   saveState();

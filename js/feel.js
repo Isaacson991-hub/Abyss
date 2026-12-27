@@ -5,7 +5,7 @@
 const FX = (() => {
   const list = [];
   function add(type, x, y, o) {
-    if (list.length > 90) list.shift();
+    if (list.length >= 90) list.shift();
     o = o || {};
     list.push({
       type, x, y, t: 0, life: o.life || 0.5, col: o.col || '#ffffff', r: o.r || 34,

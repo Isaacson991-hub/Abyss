@@ -41,7 +41,8 @@ firePlayer = function (dx, dy) {
   if (!run || !P) return;
   if (P.ammo <= 0) { triggerReload(); return; }
   if (P.reloadT > 0) return;
-  P.ammo = Math.max(0, P.ammo - 1);
+  if (!P._cadFree) P.ammo = Math.max(0, P.ammo - 1);
+  P._cadFree = 0;
   P.metrics.shots++;
   _origFirePlayerRL(dx, dy);
   if (P.ammo <= 0) triggerReload();

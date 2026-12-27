@@ -119,8 +119,31 @@ UI.pause = function (tab = 'inv') {
   let content = '';
   if (tab === 'inv') {
     content = P.inv.length
-      ? `<div class="card-grid">` + P.inv.map(id => { const it = ITEMS[id]; const r = RARITY_INFO[it.rarity]; return `<div class="card"><div class="card-title"><span class="${r.cls}">${esc(it.name)}</span><span class="badge ${r.cls}">${r.label}</span></div><div class="muted">${esc(it.desc)}</div></div>`; }).join('') + `</div>`
+      ? (typeof AART !== 'undefined')
+        ? `<div class="art-grid">` + P.inv.map(id => {
+            const it = ITEMS[id]; if (!it) return ''; const r = RARITY_INFO[it.rarity]; const m = AART.meta('item', id);
+            return `<div class="art-mini" style="align-items:flex-start">
+              <canvas class="art-cv" width="64" height="64" data-art="item:${id}"></canvas>
+              <div style="min-width:0"><div class="${r.cls}" style="font-weight:700;font-size:11.5px">${esc(it.name)}</div>
+              <div class="badge ${r.cls}" style="margin:2px 0">${r.label}${m ? ' · ' + esc(m.familyName) : ''}</div>
+              <div class="muted" style="font-size:10.5px;line-height:1.35">${esc(it.desc)}</div></div></div>`;
+          }).join('') + `</div>`
+        : `<div class="card-grid">` + P.inv.map(id => { const it = ITEMS[id]; const r = RARITY_INFO[it.rarity]; return `<div class="card"><div class="card-title"><span class="${r.cls}">${esc(it.name)}</span><span class="badge ${r.cls}">${r.label}</span></div><div class="muted">${esc(it.desc)}</div></div>`; }).join('') + `</div>`
       : `<div class="muted">Nenhum artefato coletado nesta descida.</div>`;
+  } else if (tab === 'relics') {
+    const rl = P.relics || [];
+    content = rl.length
+      ? `<div class="art-grid">` + rl.map(id => {
+          const r0 = (typeof RELICS !== 'undefined') ? RELICS[id] : null; if (!r0) return '';
+          const m = (typeof AART !== 'undefined') ? AART.meta('relic', id) : null;
+          const rar = (m && RARITY_INFO[m.rarity]) || RARITY_INFO.common;
+          return `<div class="art-mini" style="align-items:flex-start">
+            <canvas class="art-cv" width="64" height="64" data-art="relic:${id}" ${m && m.transformed ? 'data-art-tx="1"' : ''}></canvas>
+            <div style="min-width:0"><div class="${rar.cls}" style="font-weight:700;font-size:11.5px">${esc(r0.name)}</div>
+            <div class="badge ${rar.cls}" style="margin:2px 0">${rar.label}${m ? ' · ' + esc(m.familyName) : ''}</div>
+            <div class="muted" style="font-size:10.5px;line-height:1.35">${esc(r0.desc)}</div>${m ? `<div class="muted" style="font-size:10px;font-style:italic">${esc(m.lore)}</div>` : ''}</div></div>`;
+        }).join('') + `</div>`
+      : `<div class="muted">Nenhuma relíquia coletada ainda nesta descida.</div>`;
   } else if (tab === 'eq') {
     content = UIx.gearTab();
   } else if (tab === 'attrs') {
@@ -159,7 +182,7 @@ UI.pause = function (tab = 'inv') {
       <div class="muted">Branco: atual · Dourado: tesouro · Verde: santuário · Laranja: desafio · Roxo: evento · Vermelho: chefe · Rosa: NPC</div>
     </div>`;
   }
-  const tabs = [['inv', `Artefatos (${P.inv.length})`], ['eq', `Equip. (${P.gear.length})`], ['attrs', 'Atributos'], ['tal', 'Talentos'], ['syn', `Sinergias (${P.syns.length})`], ['quest', 'Missões'], ['map', 'Mapa']];
+  const tabs = [['inv', `Artefatos (${P.inv.length})`], ['relics', `Relíquias (${(P.relics || []).length})`], ['eq', `Equip. (${P.gear.length})`], ['attrs', 'Atributos'], ['tal', 'Talentos'], ['syn', `Sinergias (${P.syns.length})`], ['quest', 'Missões'], ['map', 'Mapa']];
   UIx.render(`
     <div class="panel-head">
       <h2>Pausa · Andar ${F} · ${esc(regionOf(F).short)} (${esc(soul.name)})</h2>
@@ -184,6 +207,12 @@ UI.pause = function (tab = 'inv') {
       </div>
       <button class="btn primary" onclick="UI.resume()">Retomar Partida</button>
     </div>`);
+  if (tab === 'inv' || tab === 'relics') {
+    try {
+      if (typeof AART !== 'undefined') AART.paint($('m'), 0.5);
+      if (typeof ArtLoop !== 'undefined') ArtLoop.play();
+    } catch (_) {}
+  }
   if (tab === 'map') {
     const bm = $('big-map');
     if (bm) {

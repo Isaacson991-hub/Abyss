@@ -688,7 +688,8 @@ const log = (name, ok, extra = '') => console.log((ok ? 'PASS ' : 'FAIL ') + nam
         const html = document.getElementById('m').innerHTML;
         if (html.length < 300) out.errs.push('collection empty ' + t);
         if (t === 'ends' && !html.includes('/13')) out.errs.push('ends gallery counter');
-        if (t === 'relics' && !html.includes('Pavio Longo')) out.errs.push('relics codex missing');
+        if (t === 'relics' && !(html.includes('art-grid') && html.includes('???') && html.includes('Silhueta desconhecida'))) out.errs.push('relics codex mystery missing');
+        if (t === 'relics') { S.discoveries['relic_0'] = 1; UI.collections('relics'); if (!document.getElementById('m').innerHTML.includes('Pavio Longo')) out.errs.push('relics codex missing'); delete S.discoveries['relic_0']; }
         if (t === 'disc' && !html.includes('VÍNCULOS')) out.errs.push('discoveries missing');
         out.tabs++;
       }
@@ -744,6 +745,280 @@ const log = (name, ok, extra = '') => console.log((ok ? 'PASS ' : 'FAIL ') + nam
     return out;
   })()`);
   log('mobile constraints & pixel-art coverage', r.errs.length === 0 && r.touchShader === true, JSON.stringify(r));
+
+  // 9. Combat cadence: slower baseline, central limits, soul/relic modifiers, no secondary bypass
+  r = ev(`(function(){
+    const out = { errs: [], perSoul: [] };
+    try {
+      out.base = CADENCE.base; out.min = CADENCE.min; out.max = CADENCE.max;
+      out.legacySlower = CADENCE.base > CADENCE.legacyBase * 1.5;
+      S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 };
+      pz = 1; startNewRun(0, false, 'normal', 501); pz = 1;
+      out.hollowFresh = P.ra; out.hollowInterval = calcFireRate();
+      if (Math.abs(P.ra - CADENCE.base) > 1e-6) out.errs.push('fresh P.ra base ' + P.ra);
+      if (!(calcFireRate() > 0.95)) out.errs.push('baseline not slow enough ' + calcFireRate());
+      for (let sid = 0; sid < 13; sid++) {
+        S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 };
+        pz = 1; startNewRun(sid, false, 'normal', 510 + sid); pz = 1;
+        const iv = calcFireRate(), dmg = calcPlayerDamage();
+        if (!(iv >= CADENCE.min - 1e-9 && iv <= CADENCE.max + 1e-9)) out.errs.push('soul ' + sid + ' out of bounds ' + iv);
+        if (!isFinite(dmg) || dmg <= 0) out.errs.push('soul ' + sid + ' bad dmg');
+        out.perSoul.push(Math.round(iv * 1000) / 1000);
+      }
+      S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 };
+      pz = 1; startNewRun(5, false, 'normal', 520); pz = 1;
+      P.ra = 0.05; out.fast = calcFireRate(); if (out.fast < CADENCE.min - 1e-9) out.errs.push('fast clamp broken ' + out.fast);
+      P.ra = 99; out.slow = calcFireRate(); if (out.slow > CADENCE.max + 1e-9) out.errs.push('slow clamp broken ' + out.slow);
+      P.ra = 1.05;
+      const iv0 = calcFireRate(), dm0 = calcPlayerDamage();
+      giveRelic(0);
+      const ivLongo = calcFireRate(), dmLongo = calcPlayerDamage();
+      if (!(ivLongo > iv0 * 1.2)) out.errs.push('Pavio Longo did not slow cadence ' + iv0 + ' -> ' + ivLongo);
+      if (!(dmLongo > dm0 * 1.3)) out.errs.push('Pavio Longo did not raise impact ' + dm0 + ' -> ' + dmLongo);
+      S = defaultSave(); pz = 1; startNewRun(0, false, 'normal', 521); pz = 1;
+      const ivWick = calcFireRate(); giveItem(2); const ivShort = calcFireRate();
+      if (!(ivShort < ivWick)) out.errs.push('Pavio Curto did not speed cadence');
+      if (ivShort < CADENCE.min - 1e-9) out.errs.push('Pavio Curto broke min');
+      S = defaultSave(); pz = 1; startNewRun(0, false, 'normal', 522); pz = 1;
+      P.ra = 1.05; const ivNoDes = calcFireRate(); giveRelic(61);
+      P.hp = P.mh * 0.15; const ivDes = calcFireRate();
+      if (!(ivDes < ivNoDes)) out.errs.push('Desespero did not speed low-hp cadence');
+      S = defaultSave(); pz = 1; startNewRun(0, false, 'normal', 523); pz = 1;
+      E.length = 0; B.length = 0; P.dbl = 1; P.mu = 0; P.shots = 2; P.relics.push(37); P._relicEco = 1; P._cadExtra = 1;
+      firePlayer(1, 0);
+      const nSync = B.length;
+      if (nSync !== 4) out.errs.push('secondary volleys not in same shot: B=' + nSync);
+      S = defaultSave(); pz = 1; startNewRun(0, false, 'normal', 524); pz = 1;
+      giveRelic(51); P.ammo = 12; P.shots = 4; firePlayer(1, 0);
+      if (P.ammo !== 12) out.errs.push('Eco do Tiro did not keep 5th shot free, ammo=' + P.ammo);
+      P.shots = 1; firePlayer(1, 0); if (P.ammo !== 11) out.errs.push('normal shot ammo wrong ' + P.ammo);
+      S = defaultSave(); pz = 1; startNewRun(5, false, 'normal', 525); pz = 1;
+      giveRelic(71); P.ch = 9; P.mu = 0; B.length = 0; P._relicEco = 0; pz = 0;
+      triggerActive(); out.echoNext = P._echoNext; firePlayer(1, 0);
+      if (B.length < 2) out.errs.push('Eco do Abismo echo missing: ' + B.length + ' echoNext=' + out.echoNext);
+    } catch (e) { out.errs.push('EX: ' + e.message + ' @ ' + String(e.stack || '').split('\\n')[1]); }
+    return out;
+  })()`);
+  const timeoutGone = html.indexOf('emitVolley(0.05, 0.8); }, 65)') === -1;
+  log('combat cadence: baseline, limits, modifiers & no secondary bypass', r.errs.length === 0 && r.legacySlower && timeoutGone && r.perSoul.length === 13, JSON.stringify(r));
+
+  // 10. Cadence balance across souls + abilities
+  r = ev(`(function(){
+    const out = { errs: [], iv: {} };
+    try {
+      for (let sid = 0; sid < 13; sid++) {
+        S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 };
+        pz = 1; startNewRun(sid, false, 'normal', 600 + sid); pz = 1;
+        out.iv[sid] = Math.round(calcFireRate() * 1000) / 1000;
+        if (sid > 0) { P.ch = 9; }
+        pz = 0;
+        const before = P.ch; triggerActive();
+        if (sid > 0 && P.ch === before) out.errs.push('ability ' + sid + ' did not consume charge');
+        if (sid === 0 && P.ch !== before) out.errs.push('HOLLOW used active');
+      }
+      const vals = Object.values(out.iv);
+      out.hourFastest = out.iv[7] <= Math.min(...vals);
+      out.kingSlow = out.iv[12] >= out.iv[0] && out.iv[12] >= out.iv[7];
+      out.varied = new Set(vals).size >= 6;
+      if (!out.hourFastest) out.errs.push('HOUR not fastest');
+      if (!out.kingSlow) out.errs.push('LAST KING not slow/heavy');
+      if (!out.varied) out.errs.push('soul cadence not varied');
+    } catch (e) { out.errs.push('EX: ' + e.message + ' @ ' + String(e.stack || '').split('\\n')[1]); }
+    return out;
+  })()`);
+  log('combat cadence: per-soul balance & abilities', r.errs.length === 0 && r.hourFastest && r.kingSlow && r.varied, JSON.stringify(r));
+
+  // 11. Artifact visual identity: 116 unique silhouettes, families, rarity, lore, pixel art
+  r = ev(`(function(){
+    const out = { errs: [], entries: 0, families: {}, masks: new Set(), palettes: new Set(), rarities: {} };
+    try {
+      const keys = Object.keys(AART.CATALOG);
+      if (keys.length !== ITEMS.length + RELICS.length) out.errs.push('catalog size ' + keys.length);
+      for (const key of keys) {
+        const a = AART.CATALOG[key]; out.entries++;
+        if (!a.name || !a.lore || a.lore.length < 20) out.errs.push('missing name/lore ' + key);
+        if (!a.desc || a.desc.length < 5) out.errs.push('missing effect ' + key);
+        if (!ART_FAMILIES[a.family]) out.errs.push('bad family ' + key);
+        if (!ART_MOTIFS[a.motif]) out.errs.push('bad motif ' + key);
+        if (!RARITY_INFO[a.rarity]) out.errs.push('bad rarity ' + key);
+        if (a.lore === a.desc) out.errs.push('lore is only effect ' + key);
+        if (!a.matrix || a.matrix.length !== 16 || a.matrix.some(row => row.length !== 16)) out.errs.push('bad matrix ' + key);
+        const filled = a.matrix.reduce((n, row) => n + row.filter(c => c !== '.').length, 0);
+        if (filled < 24) out.errs.push('empty silhouette ' + key + ' ' + filled);
+        out.masks.add(a.maskKey);
+        if (a.colors) out.palettes.add(a.colors.primary + '|' + a.colors.secondary);
+        out.families[a.family] = (out.families[a.family] || 0) + 1;
+        out.rarities[a.rarity] = (out.rarities[a.rarity] || 0) + 1;
+        if (/[\\u{1F300}-\\u{1FAFF}\\u{2600}-\\u{27BF}]/u.test(a.name + ' ' + a.desc + ' ' + a.lore)) out.errs.push('emoji in artifact text ' + key);
+      }
+      out.maskCount = out.masks.size; out.paletteCount = out.palettes.size;
+      if (out.maskCount !== out.entries) out.errs.push('duplicate silhouettes: ' + (out.entries - out.maskCount));
+      if (Object.keys(out.families).length !== 7) out.errs.push('families used: ' + Object.keys(out.families).length);
+      if (Object.keys(out.rarities).length < 4) out.errs.push('rarity variety too low');
+      const cv = mkCanvas(16, 16), g = cv.getContext('2d');
+      for (const key of keys) {
+        const parts = key.split(':');
+        AART.draw(g, parts[0], +parts[1], 8, 8, 16, 0.3, { locked: false });
+        AART.draw(g, parts[0], +parts[1], 8, 8, 16, 0.9, { locked: true });
+      }
+      out.rendered = keys.length;
+    } catch (e) { out.errs.push('EX: ' + e.message + ' @ ' + String(e.stack || '').split('\\n')[1]); }
+    delete out.masks; delete out.palettes;
+    return out;
+  })()`);
+  log('artifact identity: 116 unique silhouettes, 7 families, lore, rarity & pixel art', r.errs.length === 0 && r.entries === 116 && r.maskCount === 116 && r.families && Object.keys(r.families).length === 7, JSON.stringify(r));
+
+  // 12. Artifact acquisition, discovery & family gallery
+  r = ev(`(function(){
+    const out = { errs: [], discoveredItem: false, discoveredRelic: false, mystery: false, familyTabs: 0, bigCanvas: 0 };
+    try {
+      S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 }; S.discoveries = {};
+      UI.collections('relics');
+      let htmlM = document.getElementById('m').innerHTML;
+      out.mystery = htmlM.includes('Silhueta desconhecida') && htmlM.includes('data-art-locked="1"');
+      if (!out.mystery) out.errs.push('mystery silhouette missing for unknown relics');
+      if (htmlM.includes('Pavio Longo')) out.errs.push('unknown relic name leaked');
+      if (!htmlM.includes('art-fam-tabs')) out.errs.push('family tabs missing');
+      out.familyTabs = Object.keys(ART_FAMILIES).filter(f => htmlM.includes("UI._artFilter('relics','" + f + "')")).length;
+      if (out.familyTabs !== 7) out.errs.push('family filter tabs ' + out.familyTabs);
+      UI.collections('items');
+      out.bigCanvas = (document.getElementById('m').innerHTML.match(/art-cv-lg/g) || []).length;
+      if (out.bigCanvas < 36) out.errs.push('item portraits not big/missing ' + out.bigCanvas);
+      S.discoveries['relic_6'] = 1;
+      UI._artFilter('relics', 'mecanica');
+      const filtered = document.getElementById('m').innerHTML;
+      if (!filtered.includes('Recarga Rápida') || filtered.includes('Pavio Longo')) out.errs.push('family filter broken');
+      UI._artFilter('relics', 'all');
+      pz = 1; startNewRun(0, false, 'normal', 701); pz = 1;
+      FX.list.length = 0;
+      giveRelic(0);
+      out.discoveredRelic = AART.isDiscovered('relic', 0) && S.discoveries['relic_0'] === 1;
+      if (!out.discoveredRelic) out.errs.push('relic discovery not recorded');
+      if (!FX.list.some(f => f.type === 'artAcquire' || f.type === 'relic')) out.errs.push('no relic acquisition FX');
+      UI.collections('relics');
+      const htmlR = document.getElementById('m').innerHTML;
+      if (!htmlR.includes('Pavio Longo') || !htmlR.includes('art-cv-lg')) out.errs.push('relic gallery did not reveal discovered relic');
+      if (!htmlR.includes(ART_CATALOG['relic:0'].lore.slice(0, 20))) out.errs.push('relic lore missing in gallery');
+      if (!htmlR.includes('Efeito:')) out.errs.push('relic effect label missing');
+      S.codexItems = {};
+      FX.list.length = 0;
+      giveItem(5);
+      out.discoveredItem = AART.isDiscovered('item', 5) && S.codexItems[5] === 1;
+      if (!out.discoveredItem) out.errs.push('item discovery not recorded');
+      UI.collections('items');
+      const htmlI = document.getElementById('m').innerHTML;
+      if (!htmlI.includes('Espinho Fantasma') || !htmlI.includes('Orgânicas')) out.errs.push('item gallery missing identity fields');
+      UI.pause('relics');
+      if (!document.getElementById('m').innerHTML.includes('data-art="relic:0"')) out.errs.push('pause relic tab missing icon');
+      UI.resume();
+    } catch (e) { out.errs.push('EX: ' + e.message + ' @ ' + String(e.stack || '').split('\\n')[1]); }
+    return out;
+  })()`);
+  log('artifact acquisition, discovery & family gallery', r.errs.length === 0 && r.discoveredItem && r.discoveredRelic && r.mystery && r.familyTabs === 7 && r.bigCanvas >= 36, JSON.stringify(r));
+
+  // 13. Artifact combinations: hidden pairs, secret transformations, visuals, soul reactions, persistence
+  r = ev(`(function(){
+    const out = { errs: [], pairs: ARTIFACT_PAIR_SYNERGIES.length, secrets: ARTIFACT_SECRET_COMBOS.length, hiddenBefore: false, soulReaction: false, txVisual: false };
+    try {
+      S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 }; S.discoveries = {};
+      UI.collections('disc');
+      const hiddenHtml = document.getElementById('m').innerHTML;
+      out.hiddenBefore = !hiddenHtml.includes('Tambor Infinito') && !hiddenHtml.includes('Coroa de Brasas') && hiddenHtml.includes('Combinação de artefatos oculta') && hiddenHtml.includes('Transformação de artefatos oculta');
+      if (!out.hiddenBefore) out.errs.push('combos revealed before discovery');
+      pz = 1; startNewRun(0, false, 'normal', 801); pz = 1;
+      const max0 = P.maxAmmo, dm0 = P.dm;
+      giveRelic(6); giveRelic(51);
+      if (!S.discoveries['asyn_drum']) out.errs.push('pair combo not discovered');
+      if (!(P.maxAmmo === max0 + 4) || !(P.reloadDur < 0.75)) out.errs.push('pair combo effect missing maxAmmo=' + P.maxAmmo + ' reload=' + P.reloadDur);
+      giveRelic(40); giveRelic(45); giveItem(11);
+      if (!S.discoveries['atr_ember_crown']) out.errs.push('secret combo not discovered');
+      if (!(P.dm > dm0 * 1.1)) out.errs.push('secret combo effect missing dm=' + P.dm);
+      out.txVisual = AART.isTransformed('relic:40') && !!AART.transformedVisual('relic:40') && AART.transformedVisual('relic:40').aura === '#ff7a45';
+      if (!out.txVisual) out.errs.push('artifact visual transformation missing');
+      if (!AART.isTransformed('item:11')) out.errs.push('second transformed artifact missing');
+      UI.collections('relics');
+      const gHtml = document.getElementById('m').innerHTML;
+      if (!gHtml.includes('Coroa de Brasas') || !gHtml.includes('data-art-tx="1"') || !gHtml.includes('Transformado')) out.errs.push('gallery missing combo/transform state');
+      UI.collections('disc');
+      const dHtml = document.getElementById('m').innerHTML;
+      if (!dHtml.includes('Tambor Infinito') || !dHtml.includes('Coroa de Brasas') || !dHtml.includes('SINERGIAS DE ARTEFATOS')) out.errs.push('discoveries tab missing artifact combos');
+      S.discoveries = {}; pz = 1; startNewRun(2, false, 'normal', 802); pz = 1;
+      giveItem(11);
+      out.soulReaction = Boolean(S.discoveries['areact_2_11']) && P.bu === 1;
+      if (!out.soulReaction) out.errs.push('soul-item affinity missing');
+      giveItem(2);
+      if (!S.discoveries['areact_2_2']) out.errs.push('generic item reaction not recorded');
+      if (!itemReactionFor(2, 2) || itemReactionFor(2, 2).length < 10) out.errs.push('item reaction text missing');
+      const raw = JSON.parse(JSON.stringify({ ver: 3, s: 3, discoveries: S.discoveries, u: [1, 1, 1] }));
+      const sv = sanitizeSave(raw);
+      if (!sv.discoveries['areact_2_11']) out.errs.push('discovery lost in sanitizeSave');
+      if (Object.keys(sv.discoveries).some(k => k.length > 64)) out.errs.push('discovery key too long');
+    } catch (e) { out.errs.push('EX: ' + e.message + ' @ ' + String(e.stack || '').split('\\n')[1]); }
+    return out;
+  })()`);
+  log('artifact combinations: hidden pairs, secret transformations, visuals, soul reactions & persistence', r.errs.length === 0 && r.hiddenBefore && r.soulReaction && r.txVisual && r.pairs >= 15 && r.secrets >= 6, JSON.stringify(r));
+
+  // 14. Save compatibility with artifacts + snapshot preserves relics/ammo/cadence
+  r = ev(`(function(){
+    const out = { errs: [], legacyOk: false, snapshotRelics: false, oldSnapshotOk: false };
+    try {
+      const old = { ver: 2, s: 55, b: 9, u: [1, 1, 1, 1, 1], selectedSoul: 4, stats: { runs: 10 }, endingsSeen: { fim_hollow: 1 }, memories: { end_0: 1 }, codexItems: { 3: 1 } };
+      const sv = sanitizeSave(old);
+      out.legacyOk = sv.s === 55 && sv.u.length === 13 && sv.codexItems[3] === 1 && typeof sv.discoveries === 'object' && !Array.isArray(sv.discoveries);
+      if (!out.legacyOk) out.errs.push('legacy save broken');
+      S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 };
+      pz = 1; startNewRun(0, false, 'normal', 901); pz = 1;
+      giveRelic(0); giveRelic(6); giveRelic(51); giveItem(3);
+      saveRunSnapshot();
+      const raw = JSON.parse(localStorage.getItem(SAVE_KEY));
+      out.snapshotRelics = Array.isArray(raw.activeRun.P.relics) && raw.activeRun.P.relics.includes(0) && raw.activeRun.P.cadV === 2 && raw.activeRun.P.maxAmmo === P.maxAmmo;
+      if (!out.snapshotRelics) out.errs.push('snapshot lost relics/cadence data');
+      const oldSnapSave = JSON.parse(JSON.stringify(raw));
+      oldSnapSave.activeRun.P.ra = 0.62; delete oldSnapSave.activeRun.P.cadV; delete oldSnapSave.activeRun.P.relics;
+      const sn = sanitizeRunSnapshot(oldSnapSave.activeRun);
+      Object.assign(P, createFreshPlayer(0), sn.P);
+      CADENCE.prepare(P);
+      out.oldSnapshotOk = Math.abs(P.ra - 1.05) < 0.01 && P.cadV === 2;
+      if (!out.oldSnapshotOk) out.errs.push('legacy snapshot ra not migrated: ' + P.ra);
+    } catch (e) { out.errs.push('EX: ' + e.message + ' @ ' + String(e.stack || '').split('\\n')[1]); }
+    return out;
+  })()`);
+  log('save compatibility & artifact snapshot persistence', r.errs.length === 0 && r.legacyOk && r.snapshotRelics && r.oldSnapshotOk, JSON.stringify(r));
+
+  // 15. Mobile & performance: 116 canvases painted/cached, compact CSS, bounded FX, gallery DOM budget
+  r = ev(`(function(){
+    const out = { errs: [], painted: 0, ms: 0 };
+    try {
+      const host = document.createElement('div');
+      for (const key of Object.keys(AART.CATALOG)) {
+        const c = document.createElement('canvas'); c.width = 96; c.height = 96; c.setAttribute('data-art', key);
+        host.appendChild(c);
+      }
+      document.body.appendChild(host);
+      const t0 = Date.now();
+      out.painted = AART.paint(host, 0.6);
+      AART.paint(host, 1.0);
+      AART.paint(host, 1.4);
+      out.ms = Date.now() - t0;
+      host.remove();
+      if (out.painted !== 116) out.errs.push('painted ' + out.painted);
+      if (out.ms > 4000) out.errs.push('painting too slow ' + out.ms);
+      const css = (document.getElementById('abyss-art-css') || {}).textContent || '';
+      if (!css.includes('@media(max-width:700px)') || !css.includes('.art-grid') || !css.includes('image-rendering:pixelated')) out.errs.push('artifact mobile css missing');
+      if (!css.includes('animation:artFloat')) out.errs.push('idle float animation missing');
+      for (let i = 0; i < 300; i++) FX.add('artAcquire', 10, 10, { col: '#fff', r: 30 });
+      if (FX.list.length > 90) out.errs.push('FX list unbounded ' + FX.list.length);
+      S = defaultSave(); UI.collections('relics');
+      out.relicHtml = document.getElementById('m').innerHTML.length;
+      if (out.relicHtml > 260000) out.errs.push('relic gallery DOM too heavy ' + out.relicHtml);
+      UI.collections('items');
+      out.itemHtml = document.getElementById('m').innerHTML.length;
+      if (out.itemHtml > 200000) out.errs.push('item gallery DOM too heavy ' + out.itemHtml);
+      FX.list.length = 0;
+    } catch (e) { out.errs.push('EX: ' + e.message); }
+    return out;
+  })()`);
+  log('mobile & performance: artifact gallery budget, cache, bounded FX', r.errs.length === 0 && r.painted === 116, JSON.stringify(r));
 
   const finalErrors = extraErr();
   const filtered = finalErrors.filter(e => !e.includes('Not implemented: window.scrollTo'));
