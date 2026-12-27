@@ -93,9 +93,93 @@ const RELICS = [
   { id: 36, name: 'Ponte',             desc: 'Projéteis atravessam paredes.', tags: ['projétil'], apply: p => { p._relicPonte = 1; } },
   { id: 37, name: 'Eco',               desc: 'Cada 3º tiro é duplicado.', tags: ['cadencia'], apply: p => { p._relicEco = 1; } },
   { id: 38, name: 'Purificação',       desc: 'Curas também removem status.', tags: ['cura'], apply: p => { p._relicPurif = 1; } },
-  { id: 39, name: 'Ira',               desc: '+10% dano por inimigo próximo (max +50%).', tags: ['dano'], apply: p => { p._relicIra = 1; } }
+  { id: 39, name: 'Ira',               desc: '+10% dano por inimigo próximo (max +50%).', tags: ['dano'], apply: p => { p._relicIra = 1; } },
+  { id: 40, name: 'Chama Eterna', desc: 'Tiros deixam chao em chamas por 2s.', tags: ['fogo','area'], apply: p => { p._relicChamaEterna = 1; } },
+  { id: 41, name: 'Gelo Quebradico', desc: 'Inimigos congelados recebem +60% dano.', tags: ['gelo','dano'], apply: p => { p._relicGeloQueb = 1; } },
+  { id: 42, name: 'Raio em Cadeia', desc: 'Criticos saltam para 2 inimigos proximos.', tags: ['critico','eletricidade'], apply: p => { p._relicRaioCadeia = 1; } },
+  { id: 43, name: 'Sangue Vivo', desc: 'Cura 0.2/s enquanto vida abaixo de 50%.', tags: ['cura','risco'], apply: p => { p._relicSangueVivo = 1; } },
+  { id: 44, name: 'Vazio Interior', desc: 'Projeteis puxam inimigos levemente.', tags: ['vazio','controle'], apply: p => { p._relicVazio = 1; } },
+  { id: 45, name: 'Luz Corrompida', desc: 'Dano sagrado corrompe inimigos.', tags: ['sagrado','corrupcao'], apply: p => { p._relicLuzCorr = 1; } },
+  { id: 46, name: 'Veneno Lento', desc: 'Veneno dura 2x mais.', tags: ['veneno'], apply: p => { p._relicVenenoLento = 1; } },
+  { id: 47, name: 'Sombras Longas', desc: 'Inimigos atras recebem +40% dano.', tags: ['sombra','posicionamento'], apply: p => { p._relicSombras = 1; } },
+  { id: 48, name: 'Ruina Crescente', desc: '+5% dano por andar descido.', tags: ['dano','progressao'], apply: p => { p._relicRuinaCresc = 1; } },
+  { id: 49, name: 'Alma Pesada', desc: '+1 vida maxima por 50 almas.', tags: ['vida','almas'], apply: p => { p._relicAlmaPesada = 1; } },
+  { id: 50, name: 'Fio da Navalha', desc: 'Criticos causam sangramento.', tags: ['critico','sangue'], apply: p => { p._relicFioNavalha = 1; } },
+  { id: 51, name: 'Eco do Tiro', desc: 'Cada 5 tiro e gratuito.', tags: ['cadencia'], apply: p => { p._relicEcoTiro = 1; } },
+  { id: 52, name: 'Muralha', desc: '+1 armadura por inimigo proximo.', tags: ['defesa'], apply: p => { p._relicMuralha = 1; } },
+  { id: 53, name: 'Cacador de Elite', desc: '+50% dano contra elites.', tags: ['dano','elite'], apply: p => { p._relicCacadorElite = 1; } },
+  { id: 54, name: 'Fuga Rapida', desc: 'Dash recarrega 30% mais rapido.', tags: ['dash'], apply: p => { p.dsh = 1; p._relicFuga = 1; } },
+  { id: 55, name: 'Mira Perfeita', desc: 'Primeiro tiro de cada sala e critico.', tags: ['critico'], apply: p => { p._relicMiraPerfeita = 1; } },
+  { id: 56, name: 'Sacrificio de Ferro', desc: 'Perde 1 armadura, ganha +2 dano.', tags: ['risco','dano'], apply: p => { p.ar = Math.max(0, p.ar - 1); p.dm += 2; } },
+  { id: 57, name: 'Corrente de Almas', desc: 'Almas atraem projeteis inimigos.', tags: ['controle'], apply: p => { p._relicCorrenteAlmas = 1; } },
+  { id: 58, name: 'Pele de Sombra', desc: 'Esquivas deixam clone que atrai tiros.', tags: ['esquiva'], apply: p => { p._relicPeleSombra = 1; } },
+  { id: 59, name: 'Furia do Chefe', desc: '+30% dano contra chefes.', tags: ['dano','chefe'], apply: p => { p._relicFuriaChefe = 1; } },
+  { id: 60, name: 'Paciencia', desc: 'Ficar parado 2s cura 1 vida.', tags: ['cura','posicionamento'], apply: p => { p._relicPaciencia = 1; } },
+  { id: 61, name: 'Desespero', desc: '+40% cadencia com vida abaixo de 20%.', tags: ['risco','cadencia'], apply: p => { p._relicDesespero = 1; } },
+  { id: 62, name: 'Ganancia de Sangue', desc: 'Inimigos sangrando dao +50% almas.', tags: ['sangue','almas'], apply: p => { p._relicGananciaSangue = 1; } },
+  { id: 63, name: 'Olho do Corvo', desc: 'Revela inimigos fora da tela.', tags: ['mapa'], apply: p => { p._relicOlhoCorvo = 1; } },
+  { id: 64, name: 'Maldicao da Fome', desc: 'Sem cura, +60% dano.', tags: ['maldicao','dano'], apply: p => { p._relicMaldicaoFome = 1; } },
+  { id: 65, name: 'Bencao do Poco', desc: 'Fontes curam o dobro.', tags: ['cura'], apply: p => { p._relicBencaoPoco = 1; } },
+  { id: 66, name: 'Furia Acumulada', desc: '+2% dano por abate (max +40%).', tags: ['dano'], apply: p => { p._relicFuriaAcum = 1; p._furiaAcum = 0; } },
+  { id: 67, name: 'Escudo de Cinzas', desc: 'Primeiro golpe por andar vira escudo.', tags: ['defesa'], apply: p => { p._relicEscudoCinzas = 1; } },
+  { id: 68, name: 'Lamina de Gelo', desc: 'Tiros congelam inimigos por 0.5s.', tags: ['gelo','controle'], apply: p => { p._relicLaminaGelo = 1; } },
+  { id: 69, name: 'Toque do Vazio', desc: 'Dash atravessa inimigos causando dano.', tags: ['dash','dano'], apply: p => { p._relicToqueVazio = 1; } },
+  { id: 70, name: 'Coragem', desc: '+20% dano quando sozinho na sala.', tags: ['dano'], apply: p => { p._relicCoragem = 1; } },
+  { id: 71, name: 'Eco do Abismo', desc: 'Habilidade ativa duplica o proximo tiro.', tags: ['habilidade'], apply: p => { p._relicEcoAbismo = 1; } },
+  { id: 72, name: 'Pele de Ferro', desc: '-30% dano recebido, -15% velocidade.', tags: ['defesa'], apply: p => { p._relicPeleFerro2 = 1; p.sp *= 0.85; } },
+  { id: 73, name: 'Sombra do Rei', desc: 'Invoca sombra que ataca a cada 5s.', tags: ['invocacao'], apply: p => { p._relicSombraRei = 1; } },
+  { id: 74, name: 'Flecha de Luz', desc: 'Tiros perfuram +1 inimigo.', tags: ['projetil'], apply: p => { p.pc += 1; } },
+  { id: 75, name: 'Maldicao do Tempo', desc: 'Tempo lento permanente, -50% dano.', tags: ['maldicao','tempo'], apply: p => { p._relicMaldicaoTempo = 1; p.dm *= 0.5; } },
+  { id: 76, name: 'Purificacao Total', desc: 'Imune a status negativos.', tags: ['pureza'], apply: p => { p._relicPurifTotal = 1; } },
+  { id: 77, name: 'Ira do Abismo', desc: '+100% dano, vida maxima 2.', tags: ['risco','dano'], apply: p => { p.mh = 2; p.hp = Math.min(p.hp, 2); p.dm *= 2; } },
+  { id: 78, name: 'Ultimo Suspiro', desc: 'Ao morrer, revive com 1 vida (1x).', tags: ['defesa','risco'], apply: p => { p._relicUltimoSuspiro = 1; } },
+  { id: 79, name: 'Ascensao', desc: 'Vencer um chefe cura 2 vida.', tags: ['cura','chefe'], apply: p => { p._relicAscensao = 1; } },
+
 ];
 const RELIC_BY_ID = Object.fromEntries(RELICS.map(r => [r.id, r]));
+
+/* ---------- RELIC SYNERGIES ---------- */
+const RELIC_SYNERGIES = [
+  { a:0, b:7,  name:'Cadencia Total',   desc:'Pavio Longo + Munição Extra: +20% dano por bala.', flag:'syn_cadencia_total', apply: p => { p.dm *= 1.2; } },
+  { a:3, b:11, name:'Sangue Furioso',   desc:'Sangue por Poder + Fúria Baixa: cura ao matar.', flag:'syn_sangue_furioso', apply: p => { p.vm = Math.min(0.5, (p.vm||0)+0.15); } },
+  { a:6, b:7,  name:'Arsenal',          desc:'Recarga Rápida + Munição Extra: recarga instantânea ao esquivar.', flag:'syn_arsenal', apply: p => { p._relicArsenal = 1; } },
+  { a:1, b:5,  name:'Tempestade',       desc:'Esquiva de Brasas + Aura de Gelo: onda de gelo ao esquivar.', flag:'syn_tempestade', apply: p => { p._relicTempestade = 1; } },
+  { a:24, b:34,name:'Tempestade Elétrica', desc:'Flecha Teleguiada + Relâmpago: críticos encadeiam 3x.', flag:'syn_tempestade_el', apply: p => { p._relicTempestadeEl = 1; } },
+  { a:18, b:19,name:'Sacrifício',       desc:'Coração de Pedra + Asas Quebradas: +1 vida, +15% esquiva.', flag:'syn_sacrificio', apply: p => { p.mh += 1; p.hp = Math.min(p.mh, p.hp+1); } },
+  { a:30, b:31,name:'Foco Total',       desc:'Espelho + Foco: reflete 40% quando parado.', flag:'syn_foco_total', apply: p => { p._relicFocoTotal = 1; } },
+  { a:35, b:77,name:'Abismo Final',     desc:'Sacrifício Final + Ira do Abismo: +200% dano, vida 1.', flag:'syn_abismo_final', apply: p => { p.dm *= 2; } },
+  { a:40, b:45,name:'Fogo Sagrado',     desc:'Chama Eterna + Luz Corrompida: chamas corrompem.', flag:'syn_fogo_sagrado', apply: p => { p._relicFogoSagrado = 1; } },
+  { a:41, b:68,name:'Gelo Eterno',      desc:'Gelo Quebradiço + Lâmina de Gelo: congelamento permanente em chefes.', flag:'syn_gelo_eterno', apply: p => { p._relicGeloEterno = 1; } },
+  { a:44, b:57,name:'Vazio Infinito',   desc:'Vácuo Interior + Corrente de Almas: projéteis não param.', flag:'syn_vazio_inf', apply: p => { p._relicVazioInf = 1; } },
+  { a:66, b:70,name:'Coragem Acumulada', desc:'Fúria Acumulada + Coragem: +5% por abate quando sozinho.', flag:'syn_coragem_acum', apply: p => { p._relicCoragemAcum = 1; } },
+];
+
+function checkRelicSynergies(p) {
+  if (!p || !p.relics) return;
+  const set = new Set(p.relics);
+  for (const sy of RELIC_SYNERGIES) {
+    if (set.has(sy.a) && set.has(sy.b)) {
+      if (!p._synFlags) p._synFlags = {};
+      if (!p._synFlags[sy.flag]) {
+        p._synFlags[sy.flag] = 1;
+        try { sy.apply(p); } catch (e) { console.error('syn apply', e); }
+        toast('Sinergia: ' + sy.name, 'legend');
+        AudioEngine.sfx('synergy');
+        spawnParticles(p.x, p.y, 22, '#c084fc', 28, 90);
+      }
+    }
+  }
+}
+
+/* wrap giveRelic to check synergies */
+const _origGiveRelicRL2 = giveRelic;
+giveRelic = function (id) {
+  _origGiveRelicRL2(id);
+  if (P) checkRelicSynergies(P);
+};
+
+/* export synergies for UI */
+window.RELIC_SYNERGIES = RELIC_SYNERGIES;
 
 function giveRelic(id) {
   if (!P || !run) return;
@@ -228,6 +312,18 @@ damageEnemy = function (e, rawDmg, isCrit, hitAngle, el) {
 const _origUpdateGameRL = updateGame;
 updateGame = function (dt) {
   if (!run || !P) { _origUpdateGameRL(dt); return; }
+  // track player movement predictability
+  if (P) {
+    const mv = (typeof Input !== 'undefined' && Input.getMove) ? Input.getMove() : [0,0];
+    P._moveHist = P._moveHist || [];
+    P._moveHist.push({ x: mv[0], y: mv[1], t: tm });
+    if (P._moveHist.length > 30) P._moveHist.shift();
+    // predictability: variance of movement direction
+    let vx=0,vy=0,n=0;
+    for (const m of P._moveHist) { vx+=m.x; vy+=m.y; n++; }
+    const mag = Math.hypot(vx,vy);
+    P._predictability = n>10 ? (mag/n) : 0; // 0..1
+  }
   // reload tick
   if (P.reloadT > 0) {
     P.reloadT = Math.max(0, P.reloadT - dt);
@@ -343,6 +439,14 @@ if (typeof Renderer !== 'undefined' && Renderer.drawGameScene) {
     }
   };
 }
+
+/* ---------- ADAPTIVE: punish predictable player movement ---------- */
+const _origHurtPlayerRL = hurtPlayer;
+hurtPlayer = function (n) {
+  let dmg = n;
+  if (P && P._predictability > 0.6) dmg = n * 1.12;
+  _origHurtPlayerRL(dmg);
+};
 
 /* ---------- 13. RELIC SYNERGY HELPERS exported ---------- */
 window.RELICS = RELICS;

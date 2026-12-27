@@ -351,6 +351,22 @@ const log = (name, ok, extra = '') => console.log((ok ? 'PASS ' : 'FAIL ') + nam
   })()`);
   log('roguelike boss phase4', r.ph === 3, JSON.stringify(r));
 
+  // relic synergies
+  r = ev(`({ syns: (typeof RELIC_SYNERGIES !== 'undefined' ? RELIC_SYNERGIES.length : 0), hasCheck: typeof checkRelicSynergies === 'function' })`);
+  log('roguelike synergies', r.syns >= 10 && r.hasCheck, JSON.stringify(r));
+
+  // determinism: same seed => same dungeon layout
+  r = ev(`(function(){
+    setRunSeed(12345); startNewRun(0,false,'normal',12345); const a = Object.keys(M).sort().join(',') + '|' + F;
+    setRunSeed(12345); startNewRun(0,false,'normal',12345); const b = Object.keys(M).sort().join(',') + '|' + F;
+    return { same: a === b };
+  })()`);
+  log('roguelike determinism', r.same, JSON.stringify(r));
+
+  // relic count
+  r = ev(`({ relics: RELICS.length })`);
+  log('roguelike relic count', r.relics >= 80, JSON.stringify(r));
+
   const finalErrors = extraErr();
   const filtered = finalErrors.filter(e => !e.includes('Not implemented: window.scrollTo'));
   console.log('ERRORS(' + filtered.length + '):', filtered.slice(0, 10).join(' || '));
