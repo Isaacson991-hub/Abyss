@@ -1299,7 +1299,7 @@ const log = (name, ok, extra = '') => console.log((ok ? 'PASS ' : 'FAIL ') + nam
 
   // 21. Long simulation: all souls, all difficulties, all 80 relics, every boss phase/pattern
   r = ev(`(function(){
-    const out = { errs: [], runs: 0, relicCount: 0, bossFrames: 0, phases: {}, attackTypes: {} };
+    const out = { errs: [], runs: 0, relicCount: 0, relicsTested: 0, bossFrames: 0, phases: {}, attackTypes: {} };
     try {
       // every soul starts and plays
       for (let sl = 0; sl < 13; sl++) {
@@ -1316,13 +1316,22 @@ const log = (name, ok, extra = '') => console.log((ok ? 'PASS ' : 'FAIL ') + nam
         for (let i = 0; i < 260; i++) { if (!P) break; P.iv = 9; P.hp = P.mh; if (i % 9 === 0) firePlayer(); updateGame(0.016); }
         out.runs++;
       }
-      // all 80 relics in one run
+      // all 80 relics: each one is acquired and active in its own run; the simultaneous cap is 8
+      for (let id = 0; id < 80; id++) {
+        S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 }; S.pz = 1;
+        startNewRun(4, false, 'normal', 300 + id); pz = 1;
+        giveRelic(id);
+        if (P.relics.includes(id)) out.relicsTested++; else out.errs.push('relic not acquired ' + id);
+        for (let i = 0; i < 4; i++) { P.iv = 9; P.hp = P.mh; updateGame(0.016); }
+      }
       S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 }; S.pz = 1;
       startNewRun(4, false, 'normal', 333); pz = 1;
-      for (let id = 0; id < 80; id++) giveRelic(id);
+      for (let id = 0; id < 12; id++) giveRelic(id);
       out.relicCount = P.relics.length;
+      ArtifactLimits.discardPending();
       for (let i = 0; i < 90; i++) { P.iv = 9; P.hp = P.mh; if (i % 6 === 0) firePlayer(); updateGame(0.016); }
-      if (out.relicCount < 80) out.errs.push('all relics not held: ' + out.relicCount);
+      if (out.relicsTested !== 80) out.errs.push('relics not tested: ' + out.relicsTested);
+      if (out.relicCount !== 8) out.errs.push('relic cap not enforced: ' + out.relicCount);
       // boss gauntlet: each of the 24 bosses, all 4 phase tables, every pattern forced to fire
       for (let fnum = 1; fnum <= 24; fnum++) {
         S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 }; S.pz = 1;
@@ -1351,7 +1360,339 @@ const log = (name, ok, extra = '') => console.log((ok ? 'PASS ' : 'FAIL ') + nam
     return out;
   })()`);
   const patternsSeen = Object.keys(r.attackTypes || {}).length;
-  log('long simulation: 13 souls, 4 modes, all 80 relics, 24 bosses x 4 phase tables, all patterns exercised', r.errs.length === 0 && r.runs === 16 && r.relicCount >= 80 && r.bossFrames >= 40000 && patternsSeen >= 12 && Object.keys(r.phases || {}).length === 4, JSON.stringify({ errs: r.errs, runs: r.runs, relicCount: r.relicCount, bossFrames: r.bossFrames, phases: r.phases, patternsSeen, attackTypes: r.attackTypes }));
+  log('long simulation: 13 souls, 4 modes, all 80 relics, 24 bosses x 4 phase tables, all patterns exercised', r.errs.length === 0 && r.runs === 16 && r.relicsTested === 80 && r.relicCount === 8 && r.bossFrames >= 40000 && patternsSeen >= 12 && Object.keys(r.phases || {}).length === 4, JSON.stringify({ errs: r.errs, runs: r.runs, relicsTested: r.relicsTested, relicCount: r.relicCount, bossFrames: r.bossFrames, phases: r.phases, patternsSeen, attackTypes: r.attackTypes }));
+
+  // 22. Artifact & relic limits: cap, duplicates, category cap, replacement, effect removal, collection kept, old saves
+  r = ev(`(function(){
+    const out = { errs: [], added: 0, cats: {}, replacement: false, removed: false, collection: false, oldSave: false };
+    try {
+      if (!ArtifactLimits || !ABYSS_LIMITS) out.errs.push('limits module missing');
+      if (ABYSS_LIMITS.maxArtifacts !== 6 || ABYSS_LIMITS.maxRelics !== 8 || ABYSS_LIMITS.maxSynergies !== 4 || ABYSS_LIMITS.maxPerCategory !== 2) out.errs.push('central limits wrong');
+      S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 }; S.pz = 1;
+      startNewRun(0, false, 'normal', 771); pz = 1; E.length = 0; B.length = 0; HAZ.length = 0; P.hp = P.mh;
+      // duplicates are blocked
+      const a1 = giveItem(1), a2 = giveItem(1);
+      if (a1 !== true || a2 !== false || P.inv.filter(x => x === 1).length !== 1) out.errs.push('item duplicate not blocked');
+      // same-category cap = 2
+      const byFam = {};
+      for (let i = 0; i < ITEMS.length; i++) { const f = AART.meta('item', i).family; (byFam[f] = byFam[f] || []).push(i); }
+      const fam = Object.keys(byFam).find(f => byFam[f].length >= 3 && !byFam[f].includes(1));
+      const pick = byFam[fam].filter(id => id !== 1).slice(0, 3);
+      // start clean so the family count is exact
+      S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 }; S.pz = 1;
+      startNewRun(0, false, 'normal', 772); pz = 1; E.length = 0;
+      giveItem(pick[0]); giveItem(pick[1]);
+      const third = giveItem(pick[2]);
+      if (third !== false || P.inv.includes(pick[2])) out.errs.push('third same-family item was accepted');
+      const pend = ArtifactLimits.pending();
+      if (!pend || pend.reason !== 'category') out.errs.push('category pending missing');
+      ArtifactLimits.pickReplace(pick[1]);
+      out.replacement = P.inv.includes(pick[2]) && !P.inv.includes(pick[1]) && P.inv.length === 2;
+      if (!out.replacement) out.errs.push('category replacement failed');
+      // fill to 6 with distinct families (max 2 each)
+      for (let i = 0; i < ITEMS.length && P.inv.length < 6; i++) {
+        if (P.inv.includes(i)) continue;
+        const f = AART.meta('item', i).family;
+        if (P.inv.filter(x => AART.meta('item', x).family === f).length >= 2) continue;
+        if (P.inv.length >= 5) { // last slot: choose one that keeps all families <= 2 (already checked)
+          giveItem(i); break;
+        }
+        giveItem(i);
+        const pe = ArtifactLimits.pending(); if (pe) ArtifactLimits.discardPending();
+      }
+      if (P.inv.length !== 6) out.errs.push('could not fill 6 artifacts: ' + P.inv.length);
+      // 7th artifact is blocked and offers replacement / discard
+      let seventh = -1;
+      for (let i = 0; i < ITEMS.length; i++) if (!P.inv.includes(i)) { seventh = i; break; }
+      const r7 = giveItem(seventh);
+      if (r7 !== false || P.inv.length !== 6 || !ArtifactLimits.pending() || ArtifactLimits.pending().reason !== 'full') out.errs.push('seventh item not blocked');
+      ArtifactLimits.discardPending();
+      if (ArtifactLimits.pending()) out.errs.push('pending not cleared after discard');
+      // replacement at full inventory swaps and keeps discovery
+      const sw = P.inv[0];
+      giveItem(seventh); ArtifactLimits.pickReplace(sw);
+      if (P.inv.length !== 6 || P.inv.includes(sw) || !P.inv.includes(seventh)) out.errs.push('full replacement failed');
+      if (!S.codexItems[seventh]) out.errs.push('new item discovery missing');
+      if (!S.codexItems[sw]) out.errs.push('replaced item lost from collection');
+      out.collection = true;
+      out.added = 6;
+      // relics: cap 8, no duplicates
+      for (let id = 0; id < 12; id++) giveRelic(id);
+      if (P.relics.length !== 8) out.errs.push('relic cap wrong: ' + P.relics.length);
+      if (new Set(P.relics).size !== P.relics.length) out.errs.push('duplicate relics');
+      const pd = ArtifactLimits.pending();
+      if (!pd || pd.reason !== 'full') out.errs.push('relic pending missing');
+      ArtifactLimits.discardPending();
+      const dupRelic = giveRelic(P.relics[0]);
+      if (dupRelic !== false || P.relics.length !== 8) out.errs.push('relic duplicate not blocked');
+      if (!S.discoveries['relic_0']) out.errs.push('relic discovery missing');
+      // removal really removes effects (item + relic)
+      S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 }; S.pz = 1;
+      startNewRun(0, false, 'normal', 773); pz = 1; E.length = 0;
+      const dm0 = P.dm, ra0 = P.ra;
+      giveItem(1); if (!(P.dm > dm0 + 0.5)) out.errs.push('item effect not applied');
+      ArtifactLimits.removeItem(1);
+      if (Math.abs(P.dm - dm0) > 0.001 || P.inv.length !== 0) out.errs.push('item effect remains after removal: ' + (P.dm - dm0));
+      giveRelic(0);
+      if (!(P.dm > dm0 + 0.5) || !(P.ra > ra0 * 1.2)) out.errs.push('relic effect not applied');
+      ArtifactLimits.removeRelic(0);
+      if (Math.abs(P.dm - dm0) > 0.01 || Math.abs(P.ra - ra0) > 0.01 || P.relics.length) out.errs.push('relic effect remains: dm ' + (P.dm - dm0) + ' ra ' + (P.ra - ra0));
+      out.removed = true;
+      if (!S.discoveries['relic_0']) out.errs.push('removed relic lost from collection');
+      // old save / snapshot with too many items is clamped, unlocks stay
+      const raw = JSON.parse(localStorage.getItem(SAVE_KEY));
+      raw.activeRun.P.inv = [0,1,2,3,4,5,16,17,18,19];
+      raw.activeRun.P.relics = [0,1,2,3,4,5,6,7,8,9,10,11];
+      const sv = sanitizeSave(raw);
+      out.oldSave = sv.activeRun && sv.activeRun.P.inv.length === 6 && sv.activeRun.P.relics.length === 8 && sv.codexItems && sv.codexItems[1] === 1;
+      if (!out.oldSave) out.errs.push('old save not clamped/preserved');
+      S = defaultSave(); pz = 0; run = 0;
+    } catch (e) { out.errs.push('EX: ' + e.message + ' @ ' + String(e.stack || '').split('\\n')[1]); }
+    return out;
+  })()`);
+  log('limits: artifacts 6, relics 8, category 2, duplicates blocked, replacement/discard, effect removal, collection & old saves', r.errs.length === 0 && r.added === 6 && r.replacement && r.removed && r.collection && r.oldSave, JSON.stringify(r));
+
+  // 23. Synergy cap = 4, recompute after replacement/removal, no leftover flags
+  r = ev(`(function(){
+    const out = { errs: [], maxSeen: 0, count: 0, recomputed: false, flagCleared: false, itemSynRecomputed: false };
+    try {
+      S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 }; S.pz = 1;
+      startNewRun(0, false, 'normal', 811); pz = 1; E.length = 0;
+      // builds relic synergy, pair/secret synergies, then hits the cap before an item synergy
+      giveRelic(40); giveRelic(45);
+      giveItem(11);
+      giveRelic(6); giveRelic(51);
+      giveItem(21);
+      const a = ArtifactLimits.activeSynergies();
+      out.count = a.length; out.maxSeen = a.length;
+      if (a.length > 4) out.errs.push('more than 4 synergies: ' + a.length);
+      if (Object.keys(P._activeSyn).length !== a.length) out.errs.push('active map mismatch');
+      if (P.syns.length > 4) out.errs.push('P.syns over cap');
+      if (P._activeSyn['itemsyn:4']) out.errs.push('fifth synergy should not be admitted');
+      // removing relic 45 (Fogo Sagrado + secret) recomputes, frees slots and admits the waiting item synergy
+      const before = Object.keys(P._activeSyn).length;
+      ArtifactLimits.removeRelic(45);
+      const after = ArtifactLimits.activeSynergies();
+      out.recomputed = after.length < before && !P._activeSyn['relicsyn:syn_fogo_sagrado'] && !P._relicFogoSagrado && Boolean(P._activeSyn['itemsyn:4']) && P.syns.includes(4);
+      if (!out.recomputed) out.errs.push('synergy not recomputed after relic removal: ' + after.map(x => x.key).join(','));
+      if (after.length > 4) out.errs.push('synergy over cap after removal');
+      out.flagCleared = !P._relicFogoSagrado;
+      // item synergy recomputed when an item is removed
+      ArtifactLimits.removeItem(21);
+      out.itemSynRecomputed = !P.syns.includes(4) && !P._activeSyn['itemsyn:4'];
+      if (!out.itemSynRecomputed) out.errs.push('item synergy not recomputed');
+      // never more than 4 during a longer sequence
+      for (const rid of [7, 10, 13, 26, 54, 58, 22, 64, 2]) { giveRelic(rid); if (ArtifactLimits.pending()) ArtifactLimits.discardPending(); if (Object.keys(P._activeSyn).length > out.maxSeen) out.maxSeen = Object.keys(P._activeSyn).length; }
+      if (out.maxSeen > 4) out.errs.push('max synergies exceeded: ' + out.maxSeen);
+      ArtifactLimits.discardPending();
+      S = defaultSave(); pz = 0; run = 0;
+    } catch (e) { out.errs.push('EX: ' + e.message + ' @ ' + String(e.stack || '').split('\\n')[1]); }
+    return out;
+  })()`);
+  log('synergies: max 4 simultaneous, recompute after swap, removed synergy effects revert', r.errs.length === 0 && r.maxSeen <= 4 && r.count <= 4 && r.recomputed && r.flagCleared && r.itemSynRecomputed, JSON.stringify(r));
+
+  // 24. Build power index: few vs common vs legend vs offensive/defensive/hybrid, bounded
+  r = ev(`(function(){
+    const out = { errs: [], few: 0, common: 0, legend: 0, offense: 0, defense: 0, hybrid: 0, withRelics: 0, offStat: 0, defStat: 0 };
+    try {
+      const familyOk = (id) => P.inv.filter(x => AART.meta('item', x).family === AART.meta('item', id).family).length < ABYSS_LIMITS.maxPerCategory;
+      const build = (ids) => {
+        for (const id of ids) {
+          if (P.inv.length >= 6 || P.inv.includes(id) || !familyOk(id)) continue;
+          giveItem(id);
+          if (ArtifactLimits.pending()) ArtifactLimits.discardPending();
+        }
+      };
+      const fresh = (seed) => { S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 }; S.pz = 1; startNewRun(0, false, 'normal', seed); pz = 1; E.length = 0; B.length = 0; HAZ.length = 0; P.hp = P.mh; };
+      fresh(821); out.few = BuildPower.forPlayer(P).power;
+      fresh(822); build([0, 1, 2, 3, 4, 16, 17, 18, 19, 23]); out.common = BuildPower.forPlayer(P).power;
+      fresh(823); build([28, 29, 30, 31, 32, 33, 34, 35]); out.legend = BuildPower.forPlayer(P).power;
+      fresh(824); build([1, 12, 30, 32, 34, 35]); out.offense = BuildPower.forPlayer(P).power; out.offStat = BuildPower.forPlayer(P).offense;
+      fresh(825); build([0, 19, 22, 28, 31, 33]); out.defense = BuildPower.forPlayer(P).power; out.defStat = BuildPower.forPlayer(P).defense;
+      fresh(826); build([0, 1, 12, 22, 28, 29]); out.hybrid = BuildPower.forPlayer(P).power;
+      fresh(827); for (const id of [0, 6, 11, 21, 40, 45]) { giveRelic(id); if (ArtifactLimits.pending()) ArtifactLimits.discardPending(); } out.withRelics = BuildPower.forPlayer(P).power;
+      const p = BuildPower.forPlayer(P);
+      if (!(p.power >= 0 && p.power <= 100)) out.errs.push('power out of bounds ' + p.power);
+      if (!(out.common > out.few)) out.errs.push('common build not above few items: ' + out.common + ' vs ' + out.few);
+      if (!(out.legend > out.common)) out.errs.push('legend build not above common: ' + out.legend + ' vs ' + out.common);
+      if (!(out.offense > out.few && out.defense > out.few && out.hybrid > out.few)) out.errs.push('off/def/hybrid not above few');
+      if (!(out.withRelics > out.few)) out.errs.push('relics do not raise power');
+      if (!(out.offStat > out.defStat)) out.errs.push('offense stat not higher for offensive build');
+      // potency differentiates two same-rarity items
+      const pa = BuildPower.potencyOf('item', 1).gain, pb = BuildPower.potencyOf('item', 18).gain;
+      if (!(pa > pb)) out.errs.push('potency not differentiating effects');
+      S = defaultSave(); pz = 0; run = 0;
+    } catch (e) { out.errs.push('EX: ' + e.message + ' @ ' + String(e.stack || '').split('\\n')[1]); }
+    return out;
+  })()`);
+  log('build power: few < common < legend, offensive/defensive/hybrid, real effect potency, bounded 0-100', r.errs.length === 0 && r.common > r.few && r.legend > r.common && r.offense > r.few && r.defense > r.few && r.hybrid > r.few && r.withRelics > r.few && r.offStat > r.defStat, JSON.stringify(r));
+
+  // 25. Adaptive boss difficulty: all 24 bosses, bounded scaling, modes, fairness, no infinite scaling
+  r = ev(`(function(){
+    const out = { errs: [], bosses: 0, scaledUp: false, modes: false, bounded: false, telegraphOk: true, combos: 0, resistance: false, hpRatioMin: 9, hpRatioMax: 0 };
+    try {
+      const mkFresh = (seed, mode) => { S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 }; S.pz = 1; startNewRun(0, false, mode || 'normal', seed); pz = 1; E.length = 0; B.length = 0; HAZ.length = 0; };
+      // every one of the 24 bosses has a bounded adaptive profile
+      for (let f = 1; f <= 24; f++) {
+        mkFresh(830 + f, 'normal'); F = f; R = Dungeon.genFloor(f)['3,3']; R.v = 1; R.cl = 1;
+        const b = mkBoss(f);
+        if (!b._adp) { out.errs.push('boss ' + f + ' without profile'); continue; }
+        const ratio = b.mh / BOSSES[f - 1].h;
+        out.hpRatioMin = Math.min(out.hpRatioMin, ratio); out.hpRatioMax = Math.max(out.hpRatioMax, ratio);
+        if (!(ratio >= 0.89 && ratio <= 1.46)) out.errs.push('boss ' + f + ' hp ratio ' + ratio);
+        if (!(b._adp.resist >= 0 && b._adp.resist <= 0.22)) out.errs.push('resist out of bounds');
+        if (!(b._adp.intervalMul >= 0.75 && b._adp.intervalMul <= 1.08)) out.errs.push('interval out of bounds');
+        out.bosses++;
+      }
+      // stronger build gets a stronger boss at the same floor
+      mkFresh(861, 'normal'); F = 12; R = Dungeon.genFloor(12)['3,3']; R.v = 1; R.cl = 1;
+      const weak = mkBoss(12);
+      mkFresh(862, 'normal'); F = 12; R = Dungeon.genFloor(12)['3,3']; R.v = 1; R.cl = 1;
+      for (const id of [28, 29, 30, 31, 32, 33]) { giveItem(id); if (ArtifactLimits.pending()) ArtifactLimits.discardPending(); }
+      for (const id of [0, 5, 6, 11, 12, 15, 21, 40]) { giveRelic(id); if (ArtifactLimits.pending()) ArtifactLimits.discardPending(); }
+      P.dm = 30; P.cr = 0.7; P.mh = 40; P.hp = 40; P.ar = 8;
+      const strong = mkBoss(12);
+      out.scaledUp = strong.mh > weak.mh && strong._adp.power > weak._adp.power;
+      if (!out.scaledUp) out.errs.push('power did not scale boss: ' + weak.mh + ' vs ' + strong.mh);
+      out.resistance = strong._adp.resist > weak._adp.resist;
+      if (!out.resistance) out.errs.push('resistance did not scale with power');
+      // modes differ by mechanics, not only numbers
+      const prof = {};
+      for (const m of ['normal', 'hard', 'nightmare', 'abyss']) {
+        mkFresh(870 + m.length, m); F = 12; R = Dungeon.genFloor(12)['3,3']; R.v = 1; R.cl = 1;
+        const b = mkBoss(12); prof[m] = { hp: b.mh, adp: b._adp };
+      }
+      out.modes = prof.abyss.hp > prof.normal.hp && prof.abyss.adp.comboChance > prof.normal.adp.comboChance && prof.abyss.adp.complexity > prof.normal.adp.complexity && prof.abyss.adp.recover < prof.normal.adp.recover;
+      if (!out.modes) out.errs.push('modes not mechanically distinct: ' + JSON.stringify({ n: prof.normal.adp, a: prof.abyss.adp }));
+      // absurd power is clamped, no infinite scaling
+      P.dm = 99999; P.cr = 0.9; P.mh = 9999; P.ar = 99; P.pc = 99; P.mu = 8; P.vm = 0.5;
+      const huge = AdaptiveBossDifficulty.evaluate(null);
+      out.bounded = huge.hpMul <= AdaptiveBossDifficulty.cfg.hpMax && huge.resist <= AdaptiveBossDifficulty.cfg.resistMax && huge.spdMul <= AdaptiveBossDifficulty.cfg.speedMax && huge.intervalMul >= AdaptiveBossDifficulty.cfg.intervalMin && huge.comboChance <= AdaptiveBossDifficulty.cfg.comboChanceMax && huge.power <= 100;
+      if (!out.bounded) out.errs.push('adaptive scaling not bounded: ' + JSON.stringify(huge));
+      // simulation: telegraph floor respected, combos happen, no errors
+      mkFresh(881, 'abyss'); F = 18; R = Dungeon.genFloor(18)['3,3']; R.v = 1; R.cl = 1;
+      for (const id of [28, 29, 30, 31, 32, 33]) { giveItem(id); if (ArtifactLimits.pending()) ArtifactLimits.discardPending(); }
+      for (const id of [0, 5, 6, 11, 12, 15, 21, 40]) { giveRelic(id); if (ArtifactLimits.pending()) ArtifactLimits.discardPending(); }
+      P.dm = 25; P.mh = 60; P.hp = 60; P.iv = 9;
+      for (let f = 1; f <= 24; f++) {
+        E.length = 0; B.length = 0; HAZ.length = 0; P.x = 120; P.y = 120; P.iv = 9; P.hp = P.mh;
+        const b = mkBoss(f); b.z = 0; b.x = 240; b.y = 160; E.push(b);
+        b.hp = b.mh * 0.6; b.ph = 1;
+        let prevS = b.s;
+        for (let i = 0; i < 260; i++) {
+          P.iv = 9; P.hp = P.mh; b.z = 0; if (i % 25 === 0) b.tm = 0;
+          const dx = P.x - b.x, dy = P.y - b.y, di = Math.hypot(dx, dy) || 1;
+          updateBoss(b, 0.016, dx, dy, di, dx / di, dy / di);
+          if (prevS === 0 && b.s === 1 && !(b.tm >= 0.48)) out.telegraphOk = false;
+          if (b._adpCombo === 1) out.combos++;
+          prevS = b.s;
+          if (B.length > 300) B.length = 120;
+          if (HAZ.length > 60) HAZ.length = 20;
+        }
+      }
+      if (!out.telegraphOk) out.errs.push('telegraph below floor');
+      if (out.combos < 1) out.errs.push('no adaptive combos fired');
+      S = defaultSave(); pz = 0; run = 0;
+    } catch (e) { out.errs.push('EX: ' + e.message + ' @ ' + String(e.stack || '').split('\\n')[1]); }
+    return out;
+  })()`);
+  log('adaptive bosses: 24 profiles, power scaling, bounded (no infinite scaling), modes differ by mechanics, telegraphs fair, combos fire', r.errs.length === 0 && r.bosses === 24 && r.scaledUp && r.resistance && r.modes && r.bounded && r.telegraphOk && r.combos >= 1, JSON.stringify(r));
+
+  // 26. Long stability simulation: caps hold, no duplicated effects, saves compatible, no console errors
+  r = ev(`(function(){
+    const out = { errs: [], frames: 0, runs: 0, capOk: true, noDup: true, bounded: true };
+    try {
+      for (const mode of ['normal', 'hard', 'nightmare', 'abyss']) {
+        S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 }; S.pz = 1;
+        startNewRun(4, false, mode, 900 + mode.length); pz = 1;
+        // deliberate over-acquisition attempts while playing
+        for (let id = 0; id < 18; id++) { giveItem(id); if (ArtifactLimits.pending()) ArtifactLimits.discardPending(); }
+        for (let id = 0; id < 20; id++) { giveRelic(id); if (ArtifactLimits.pending()) ArtifactLimits.discardPending(); }
+        for (let i = 0; i < 320; i++) {
+          if (!P) break;
+          P.iv = 9; if (P.hp < P.mh * 0.5) P.hp = P.mh;
+          if (i % 7 === 0) firePlayer();
+          updateGame(0.016);
+          out.frames++;
+        }
+        if (!P) { out.errs.push('player lost in ' + mode); continue; }
+        if (P.inv.length > 6 || P.relics.length > 8) out.capOk = false;
+        if (new Set(P.inv).size !== P.inv.length || new Set(P.relics).size !== P.relics.length) out.noDup = false;
+        if (Object.keys(P._activeSyn || {}).length > 4 || P.syns.length > 4) out.capOk = false;
+        if (!isFinite(P.hp) || !isFinite(P.mh) || !isFinite(P.dm) || !isFinite(P.ra) || !isFinite(P.x) || !isFinite(P.y)) { out.bounded = false; out.errs.push('non-finite stats'); }
+        if (P.ar > ABYSS_LIMITS.arCap) out.capOk = false;
+        const jkeys = (P._fxJournal || []).map(e => e.key).filter(k => k.startsWith('item:') || k.startsWith('relic:'));
+        if (new Set(jkeys).size !== jkeys.length) { out.noDup = false; out.errs.push('duplicated journal effect'); }
+        if (document.getElementById('m').innerHTML.includes('Substituir por') && ArtifactLimits.pending()) ArtifactLimits.discardPending();
+        out.runs++;
+      }
+      if (!out.capOk) out.errs.push('caps broken during simulation');
+      if (!out.noDup) out.errs.push('duplicate effects or items');
+      if (!out.bounded) out.errs.push('stats not bounded/finite');
+      // snapshot + sanitize preserves caps for old saves with duplicated/overflowing data
+      const raw = JSON.parse(localStorage.getItem(SAVE_KEY));
+      raw.activeRun.P.inv = [0,0,1,2,3,4,5,16,17];
+      raw.activeRun.P.relics = [0,0,1,2,3,4,5,6,7,8,9];
+      const sv = sanitizeSave(raw);
+      if (!(sv.activeRun && sv.activeRun.P.inv.length <= 6 && sv.activeRun.P.relics.length <= 8)) out.errs.push('sanitize caps failed');
+      if (new Set(sv.activeRun.P.inv).size !== sv.activeRun.P.inv.length || new Set(sv.activeRun.P.relics).size !== sv.activeRun.P.relics.length) out.errs.push('sanitize duplicates failed');
+      // effects not duplicated: one item applied once, duplicate blocked
+      S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 }; S.pz = 1; startNewRun(0, false, 'normal', 999); pz = 1; E.length = 0;
+      const dm0 = P.dm; giveItem(1); const dm1 = P.dm; giveItem(1); const dm2 = P.dm;
+      if (Math.abs((dm1 - dm0) - 1) > 1e-6 || Math.abs(dm2 - dm1) > 1e-6) out.errs.push('duplicate effect applied');
+      S = defaultSave(); pz = 0; run = 0;
+    } catch (e) { out.errs.push('EX: ' + e.message + ' @ ' + String(e.stack || '').split('\\n')[1]); }
+    return out;
+  })()`);
+  log('long stability: 4 modes x 320 frames, caps hold, no duplicated items/effects, finite stats, sanitized saves', r.errs.length === 0 && r.runs === 4 && r.frames >= 1280 && r.capOk && r.noDup && r.bounded, JSON.stringify(r));
+
+  // 27. UI indicators (inventory, collection, pause), docs and PWA bundle include the new module
+  r = ev(`(function(){
+    const out = { errs: [], pauseInv: false, pauseRelics: false, pauseMenu: false, collection: false, bossNote: false };
+    try {
+      S = defaultSave(); S.modes = { normal: 1, hard: 1, nightmare: 1, abyss: 1 }; S.pz = 1;
+      startNewRun(0, false, 'normal', 1001); pz = 1; E.length = 0;
+      giveItem(0); giveItem(1); giveRelic(0); giveRelic(6);
+      const check = (html) => html.includes('Índice de poder da build') && html.includes('Artefatos ') && html.includes('/6') && html.includes('Relíquias ') && html.includes('/8') && html.includes('Sinergias ') && html.includes('Adaptação:');
+      UI.pause('inv'); const hi = document.getElementById('m').innerHTML; out.pauseInv = check(hi);
+      if (!out.pauseInv) out.errs.push('pause inv indicators missing');
+      UI.pause('relics'); const hr = document.getElementById('m').innerHTML; out.pauseRelics = check(hr);
+      if (!out.pauseRelics) out.errs.push('pause relics indicators missing');
+      UI.pause(); const hm = document.getElementById('m').innerHTML; out.pauseMenu = check(hm);
+      if (!out.pauseMenu) out.errs.push('pause menu indicators missing');
+      pz = 1; UI.collections('items'); const hc = document.getElementById('m').innerHTML;
+      out.collection = hc.includes('Índice de poder da build') || hc.includes('Limites da run');
+      if (!out.collection) out.errs.push('collection indicators missing');
+      pz = 1; UI.collections('bosses'); const hb = document.getElementById('m').innerHTML;
+      out.bossNote = hb.includes('Chefes adaptativos') && hb.includes('não revela ataques secretos');
+      if (!out.bossNote) out.errs.push('boss adaptation note missing');
+      // collection without a run shows run limits
+      run = 0; P = null; UI.collections('relics'); const hcol = document.getElementById('m').innerHTML;
+      if (!hcol.includes('Limites da run')) out.errs.push('collection limits missing out of run');
+      UI.collections('items'); if (!document.getElementById('m').innerHTML.includes('Limites da run')) out.errs.push('collection item limits missing out of run');
+      S = defaultSave();
+    } catch (e) { out.errs.push('EX: ' + e.message + ' @ ' + String(e.stack || '').split('\\n')[1]); }
+    return out;
+  })()`);
+  const fsy = require('fs');
+  const f27 = { errs: [] };
+  try {
+    const wroot = path.join(root);
+    for (const f of ['ADAPTIVE_DIFFICULTY.md', 'ARTIFACT_LIMITS.md', 'BOSS_BALANCING.md', 'PROGRESS_DIFFICULTY_OVERHAUL.md']) {
+      if (!fsy.existsSync(path.join(wroot, f)) || fsy.readFileSync(path.join(wroot, f), 'utf8').length < 500) f27.errs.push('doc missing/short ' + f);
+    }
+    const idx = fsy.readFileSync(path.join(wroot, 'index.html'), 'utf8');
+    if (!idx.includes('js/adaptive_overhaul.js')) f27.errs.push('index missing adaptive script');
+    const sw2 = fsy.readFileSync(path.join(wroot, 'sw.js'), 'utf8');
+    if (!sw2.includes('./js/adaptive_overhaul.js')) f27.errs.push('sw precache missing adaptive script');
+    const cp2 = require('child_process');
+    cp2.execFileSync(process.execPath, [path.join(wroot, 'tools/build-www.cjs')], { cwd: wroot, stdio: 'ignore' });
+    if (!fsy.existsSync(path.join(wroot, 'www/js/adaptive_overhaul.js'))) f27.errs.push('www bundle missing adaptive script');
+    const wIdx = fsy.readFileSync(path.join(wroot, 'www/index.html'), 'utf8');
+    if (!wIdx.includes('js/adaptive_overhaul.js')) f27.errs.push('www index missing adaptive script');
+  } catch (e) { f27.errs.push('FS: ' + e.message); }
+  if (r.errs.length === 0 && f27.errs.length > 0) r.errs = f27.errs;
+  log('UI indicators + docs + PWA/Android bundle include adaptive module', r.errs.length === 0 && r.pauseInv && r.pauseRelics && r.pauseMenu && r.collection && r.bossNote, JSON.stringify({ ui: r, files: f27 }));
 
   const finalErrors = extraErr();
   const filtered = finalErrors.filter(e => !e.includes('Not implemented: window.scrollTo'));

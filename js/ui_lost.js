@@ -309,6 +309,7 @@
           <span class="pill">${(typeof calcFireRate === 'function') ? (1 / calcFireRate()).toFixed(1) : '-'}/s</span>
           <span class="pill">Modo ${esc0(md.name)}</span>
         </div>
+        ${(typeof ArtifactLimits !== 'undefined' && ArtifactLimits.buildBarHTML) ? ArtifactLimits.buildBarHTML() : ''}
         <div class="lost-pause">
           <button class="btn primary" onclick="UI.resume()">Continuar</button>
           <button class="btn" onclick="UI.settings(true)">Configurações</button>
