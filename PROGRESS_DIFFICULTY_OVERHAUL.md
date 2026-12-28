@@ -47,11 +47,13 @@ Ficheiro novo `js/adaptive_overhaul.js` com `ABYSS_LIMITS` (6 artefatos, 8 relí
 
 ## Testes
 
-Comando: `NODE_PATH=/tmp/pw/node_modules ABYSS_ROOT=<projeto> node tests/node.test.cjs` (jsdom 24).
+Comando: `NODE_PATH=/tmp/pw/node_modules ABYSS_ROOT=/workspace/chats/3d1df49c88d112b71d71286e node tests/node.test.cjs` (jsdom 24).
 
-- Resultado desta reformulação: ver secção final do relatório / saída do comando. Todos os grupos 1–21 existentes passaram; o grupo 21 foi atualizado para testar as 80 relíquias individualmente e o limite de 8 em simultâneo (o teste antigo exigia 80 em simultâneo, o que contradiz o novo limite obrigatório). Grupos 22–27 novos cobrem os 18 pontos pedidos na Fase 9.
-- Verificação PWA: `sw.js` inclui o módulo e o bundle `www/` contém `js/adaptive_overhaul.js`.
-- Android: o workflow existente gera o APK de debug a partir de `www/`; o resultado do novo run é registado depois do push.
+- Resultado: **52 PASS, 0 FAIL, ERRORS(0)**. Todos os grupos 1–21 existentes passaram; o grupo 21 foi atualizado para testar as 80 relíquias individualmente e o limite de 8 em simultâneo (o teste antigo exigia 80 em simultâneo, o que contradiz o novo limite obrigatório). Grupos 22–27 novos cobrem os 18 pontos pedidos na Fase 9.
+- Valores observados: poder 13,3 (poucos itens) < 23,6 (6 comuns) < 71,3 (6 lendários/secretos); 24 perfis de chefe limitados (vida 0,90×–1,46×, resistência até 22%); 4 modos distintos em mecânica; 2004 frames com combo adaptativo na simulação do grupo 25; 1280 frames de estabilidade sem violar tetos.
+- Verificação PWA: `sw.js` inclui o módulo (cache `abyss-lost-soul-v2`) e o bundle `www/` contém `js/adaptive_overhaul.js`. Em produção, `https://isaacson991-hub.github.io/Abyss/js/adaptive_overhaul.js` responde 200 e o `index.html` publicado referencia o módulo.
+- Commit publicado em `main`: `b6e3923` (Pages build #12 concluído com sucesso).
+- Android: workflow `Android APK` run #3 (https://github.com/Isaacson991-hub/Abyss/actions/runs/52370157353) concluído com sucesso e artefacto `abyss-the-lost-soul-debug-apk` gerado. O APK não foi descarregado nem instalado nesta VM.
 
 ## Problemas / limitações
 
@@ -62,5 +64,5 @@ Comando: `NODE_PATH=/tmp/pw/node_modules ABYSS_ROOT=<projeto> node tests/node.te
 
 ## Próxima etapa
 
-- Executar testes, criar commit na branch de trabalho, publicar em `main` e confirmar o workflow Android (badge/Actions) e o site em produção.
-- Revisão manual em dispositivo real (instalar APK, testar substituição de itens, pausa, coleção e chefes adaptativos).
+- Revisão manual em dispositivo real (instalar APK, testar substituição de itens, pausa, coleção e chefes adaptativos, landscape e controlos touch).
+- Ajustar limites finos de balanceamento após feedback de jogo real (os valores estão todos centralizados em `ABYSS_LIMITS`, `ADAPTIVE_BOSS_CFG`, `ADAPTIVE_MODE_BASE` e `DIFF_TUNE`).
