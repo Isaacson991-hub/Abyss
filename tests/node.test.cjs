@@ -1694,6 +1694,83 @@ const log = (name, ok, extra = '') => console.log((ok ? 'PASS ' : 'FAIL ') + nam
   if (r.errs.length === 0 && f27.errs.length > 0) r.errs = f27.errs;
   log('UI indicators + docs + PWA/Android bundle include adaptive module', r.errs.length === 0 && r.pauseInv && r.pauseRelics && r.pauseMenu && r.collection && r.bossNote, JSON.stringify({ ui: r, files: f27 }));
 
+  // 28. Elite Studio: branding, boot splash, asset audit, perf monitor, PC shell and bundle
+  r = ev(`(function(){
+    const out = { errs: [], audit: null, perf: null, settings: false, logo: false, splash: false, toggle: false };
+    try {
+      out.audit = (typeof StudioOverhaul !== 'undefined') ? StudioAuditReport() : null;
+      function StudioAuditReport() { return window.StudioReport; }
+      if (!out.audit || !out.audit.ok) out.errs.push('studio audit failed: ' + JSON.stringify((out.audit || {}).errors || []));
+      if (!out.audit || out.audit.stats.items !== 36 || out.audit.stats.relics !== 80 || out.audit.stats.souls !== 13 || out.audit.stats.enemies !== 60 || out.audit.stats.bosses !== 24 || out.audit.stats.regions !== 24 || out.audit.stats.catalog !== 116 || out.audit.stats.soulFrames !== 13) out.errs.push('studio audit counts mismatch');
+      const names = RELICS.map(rl => rl.name);
+      if (new Set(names).size !== names.length) out.errs.push('relic names not unique');
+      // settings integration
+      S = defaultSave(); UI.settings();
+      const html = document.getElementById('m').innerHTML;
+      out.settings = html.includes('Estúdio') && html.includes('Monitor de FPS') && html.includes('Auditoria de assets: OK') && html.includes('Volume da Música') && html.includes('Volume dos Efeitos') && html.includes('touchPadX');
+      if (!out.settings) out.errs.push('studio settings panel missing');
+      const btn = document.getElementById('studio-perf-btn');
+      if (!btn) out.errs.push('perf toggle button missing');
+      else { btn.onclick(); out.toggle = PerfMon.enabled === true && btn.textContent === 'Ligado'; btn.onclick(); out.toggle = out.toggle && PerfMon.enabled === false; }
+      if (!out.toggle) out.errs.push('perf toggle failed');
+      // perf monitor bounded ring buffer and real samples
+      PerfMon.reset(); PerfMon.setEnabled(true);
+      let ts = 1000; for (let i = 0; i < 300; i++) { ts += 16.6667; PerfMon.sample(ts); }
+      const st = PerfMon.stats();
+      out.perf = { fps: st.fps, samples: st.samples, p95: st.p95Ms, avg: st.avgMs };
+      if (!(st.samples === 120)) out.errs.push('perf buffer not bounded: ' + st.samples);
+      if (!(st.fps > 55 && st.fps < 65)) out.errs.push('perf fps wrong: ' + st.fps);
+      if (!isFinite(st.avgMs) || !isFinite(st.p95Ms) || st.p95Ms < st.avgMs * 0.9) out.errs.push('perf percentiles invalid');
+      const hud = document.getElementById('abyss-perf');
+      if (!hud || !/FPS \\d+/.test(hud.textContent)) out.errs.push('perf overlay missing');
+      PerfMon.setEnabled(false); PerfMon.reset();
+      // title logo + splash
+      run = 0; pz = 0; UI.title();
+      const lg = document.querySelector('img.brand-logo');
+      out.logo = !!lg && lg.getAttribute('src') === 'assets/brand/logo-abyss.svg' && document.getElementById('m').innerHTML.includes('LOST SOUL EDITION');
+      if (!out.logo) out.errs.push('title logo missing');
+      const sp = document.getElementById('abyss-splash');
+      out.splash = !sp || sp.classList.contains('done');
+      if (!out.splash) out.errs.push('boot splash still visible');
+      S = defaultSave();
+    } catch (e) { out.errs.push('EX: ' + e.message + ' @ ' + String(e.stack || '').split('\\n')[1]); }
+    return out;
+  })()`);
+  const fsz = require('fs');
+  const f28 = { errs: [] };
+  try {
+    const wroot = path.join(root);
+    for (const f of ['assets/brand/logo-abyss.svg', 'assets/brand/logo-mark.svg']) {
+      if (!fsz.existsSync(path.join(wroot, f))) { f28.errs.push('brand asset missing ' + f); continue; }
+      const svg = fsz.readFileSync(path.join(wroot, f), 'utf8');
+      if (!svg.includes('<svg') || !svg.includes('</svg>') || !svg.includes('viewBox=') || !svg.includes('ABYSS')) f28.errs.push('brand svg malformed ' + f);
+    }
+    const idx = fsz.readFileSync(path.join(wroot, 'index.html'), 'utf8');
+    if (!idx.includes('js/studio_overhaul.js') || !idx.includes('assets/brand/logo-mark.svg') || !idx.includes('id="abyss-splash"')) f28.errs.push('index studio integration missing');
+    const sw = fsz.readFileSync(path.join(wroot, 'sw.js'), 'utf8');
+    if (!sw.includes('abyss-lost-soul-v3') || !sw.includes('./js/studio_overhaul.js') || !sw.includes('./assets/brand/logo-abyss.svg') || !sw.includes('./assets/brand/logo-mark.svg')) f28.errs.push('sw precache missing studio assets');
+    const cpz = require('child_process');
+    cpz.execFileSync(process.execPath, [path.join(wroot, 'tools/build-www.cjs')], { cwd: wroot, stdio: 'ignore' });
+    for (const f of ['www/js/studio_overhaul.js', 'www/assets/brand/logo-abyss.svg', 'www/assets/brand/logo-mark.svg']) {
+      if (!fsz.existsSync(path.join(wroot, f))) f28.errs.push('www bundle missing ' + f);
+    }
+    // PC shell files and syntax
+    for (const f of ['pc/main.cjs', 'pc/preload.cjs', 'pc/package.json', 'pc/README.md']) {
+      if (!fsz.existsSync(path.join(wroot, f))) f28.errs.push('pc file missing ' + f);
+    }
+    cpz.execFileSync(process.execPath, ['--check', path.join(wroot, 'pc/main.cjs')], { stdio: 'ignore' });
+    cpz.execFileSync(process.execPath, ['--check', path.join(wroot, 'pc/preload.cjs')], { stdio: 'ignore' });
+    const main = fsz.readFileSync(path.join(wroot, 'pc/main.cjs'), 'utf8');
+    const pcp = JSON.parse(fsz.readFileSync(path.join(wroot, 'pc/package.json'), 'utf8'));
+    const pkg = JSON.parse(fsz.readFileSync(path.join(wroot, 'package.json'), 'utf8'));
+    if (!main.includes('www') || !main.includes('index.html') || !main.includes('contextIsolation: true') || !main.includes('nodeIntegration: false')) f28.errs.push('pc shell security/load config');
+    if (pcp.main !== 'main.cjs' || !pcp.devDependencies || !pcp.devDependencies.electron) f28.errs.push('pc package config');
+    if (!pkg.scripts['pc:prepare'] || !pkg.scripts['pc:start']) f28.errs.push('root pc scripts missing');
+    if (pkg.dependencies && pkg.dependencies.electron) f28.errs.push('electron must not be a game dependency');
+  } catch (e) { f28.errs.push('FS: ' + e.message); }
+  if (r.errs.length === 0 && f28.errs.length > 0) r.errs = f28.errs;
+  log('elite studio: branding + splash, asset audit (36/80/13/60/24/24, 116 visuals), perf monitor bounded, PC shell + bundle', r.errs.length === 0 && r.audit && r.audit.ok && r.settings && r.toggle && r.logo && r.splash && r.perf && r.perf.samples === 120 && r.perf.fps > 55 && r.perf.fps < 65, JSON.stringify({ ui: r, files: f28 }));
+
   const finalErrors = extraErr();
   const filtered = finalErrors.filter(e => !e.includes('Not implemented: window.scrollTo'));
   console.log('ERRORS(' + filtered.length + '):', filtered.slice(0, 10).join(' || '));

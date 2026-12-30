@@ -8,7 +8,9 @@
     "cap:add": "npx cap add android",
     "cap:sync": "npm run build:www && npx cap sync android",
     "apk:debug": "npm run cap:sync && cd android && ./gradlew assembleDebug",
-    "test": "node tests/node.test.cjs"
+    "test": "node tests/node.test.cjs",
+    "pc:prepare": "npm run build:www",
+    "pc:start": "npm --prefix pc start"
   },
   "dependencies": {
     "@capacitor/android": "^7.0.0",

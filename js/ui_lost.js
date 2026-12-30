@@ -87,9 +87,9 @@
       ? `<button class="btn gold" onclick="resumeSavedRun()"><span>Continuar</span><small>Andar ${snap.F} · ${esc0((SOULS[snap.soulId] || SOULS[0]).name)}</small></button>`
       : `<button class="btn" disabled><span>Continuar</span><small>Sem descida em curso</small></button>`;
     UIx.render(`
-      <div class="title-hero">
-        <h1 class="title-logo">ABYSS</h1>
-        <p class="title-sub">The Lost Soul</p>
+      <div class="title-hero brand-title">
+        <img class="brand-logo" src="assets/brand/logo-abyss.svg" alt="ABYSS — The Lost Soul">
+        <h1 class="title-logo" style="display:none">ABYSS</h1>
         <span class="title-ver">LOST SOUL EDITION</span>
       </div>
       <div class="panel-body">

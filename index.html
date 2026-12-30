@@ -380,9 +380,29 @@ button,.btn,.card{ -webkit-font-smoothing:antialiased }
  *,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}
 }
 
+/* Elite Studio: branding, boot splash and performance overlay */
+.brand-logo{display:block;width:min(330px,78vw);height:auto;margin:0 auto 2px;filter:drop-shadow(0 8px 22px rgba(142,91,209,.45))}
+#abyss-splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+  background:radial-gradient(circle at 50% 42%,#1b0f2b 0%,#090511 62%,#030205 100%);transition:opacity .6s ease;opacity:1}
+#abyss-splash.done{opacity:0;pointer-events:none}
+#abyss-splash img{width:min(72vw,420px);height:auto;image-rendering:auto;filter:drop-shadow(0 10px 30px rgba(127,209,232,.28))}
+.abyss-splash-bar{width:min(58vw,260px);height:3px;border-radius:2px;background:rgba(154,142,179,.22);overflow:hidden}
+.abyss-splash-bar span{display:block;height:100%;width:38%;background:linear-gradient(90deg,transparent,#f1d27a,#7fd1e8,transparent);animation:abyssLoad 1.15s ease-in-out infinite}
+.abyss-splash-tip{font-size:10px;letter-spacing:.22em;color:#9a8eb3;text-transform:uppercase;text-align:center;padding:0 16px}
+@keyframes abyssLoad{0%{transform:translateX(-110%)}100%{transform:translateX(290%)}}
+#abyss-perf{position:fixed;top:calc(var(--safe-t,0px) + 6px);right:calc(var(--safe-r,0px) + 8px);z-index:9000;pointer-events:none;
+  padding:3px 7px;border-radius:4px;background:rgba(6,4,10,.78);border:1px solid rgba(127,209,232,.35);color:#a6ffea;font:10px/1.2 ui-monospace,Consolas,monospace}
+#abyss-perf:empty{display:none}
+.studio-panel{margin-top:8px}
+@media (prefers-reduced-motion:reduce){.abyss-splash-bar span{animation:none;width:100%}#abyss-splash{transition:none}}
 </style>
 </head>
 <body>
+<div id="abyss-splash" role="status" aria-label="A carregar ABYSS — The Lost Soul">
+  <img src="assets/brand/logo-mark.svg" alt="ABYSS — The Lost Soul">
+  <div class="abyss-splash-bar"><span></span></div>
+  <div class="abyss-splash-tip">A descender…</div>
+</div>
 <div id="stage">
   <canvas id="c" width="360" height="240"></canvas>
 </div>
@@ -5109,6 +5129,7 @@ const UI = (() => {
 let lastFrame = 0;
 function loop(ts) {
   requestAnimationFrame(loop);
+  try { if (typeof StudioOverhaul !== 'undefined' && StudioOverhaul.PerfMon) StudioOverhaul.PerfMon.sample(ts); } catch (_) {}
   const dt = Math.min(0.05, (ts - lastFrame) / 1000 || 0.016);
   lastFrame = ts;
 
@@ -5165,6 +5186,7 @@ function boot() {
 <script src="js/ui3.js"></script>
 <script src="js/ui_lost.js"></script>
 <script src="js/adaptive_overhaul.js"></script>
+<script src="js/studio_overhaul.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

@@ -2,10 +2,11 @@
 /* ABYSS — offline service worker.
    Strategy: network-first with short timeout and cache fallback.
    All game code, data, icons and manifest are cached locally after the first visit. */
-const CACHE = 'abyss-lost-soul-v2';
+const CACHE = 'abyss-lost-soul-v3';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest',
   './icons/icon-48.png', './icons/icon-72.png', './icons/icon-96.png', './icons/icon-144.png', './icons/icon-192.png', './icons/icon-512.png',
+  './assets/brand/logo-abyss.svg', './assets/brand/logo-mark.svg',
   './js/adaptive_overhaul.js',
   './js/artifact_art.js',
   './js/artifact_combos.js',
@@ -25,6 +26,7 @@ const ASSETS = [
   './js/relic_effects.js',
   './js/relic_souls.js',
   './js/roguelike.js',
+  './js/studio_overhaul.js',
   './js/systems.js',
   './js/systems2.js',
   './js/systems3.js',

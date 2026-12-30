@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="ABYSS — The Lost Soul">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="72%">
+      <stop offset="0" stop-color="#2a1740"/>
+      <stop offset="0.55" stop-color="#120a1e"/>
+      <stop offset="1" stop-color="#06040a"/>
+    </radialGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe9a8"/>
+      <stop offset="0.45" stop-color="#d9a441"/>
+      <stop offset="1" stop-color="#7a3b1e"/>
+    </linearGradient>
+    <linearGradient id="hood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b9b4c9"/>
+      <stop offset="0.55" stop-color="#4a3a63"/>
+      <stop offset="1" stop-color="#1a1028"/>
+    </linearGradient>
+    <linearGradient id="flame" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#ff5a2e"/>
+      <stop offset="0.6" stop-color="#ffd24a"/>
+      <stop offset="1" stop-color="#fff8e7"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#7fd1e8" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#7fd1e8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="2" y="2" width="124" height="124" rx="22" fill="url(#bg)"/>
+  <circle cx="64" cy="66" r="46" fill="url(#glow)"/>
+  <!-- broken halo ring -->
+  <path d="M64 16 A46 46 0 1 1 25 88" fill="none" stroke="url(#ring)" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M64 16 A46 46 0 0 0 22 43" fill="none" stroke="url(#ring)" stroke-width="1.5" stroke-linecap="round" opacity="0.65"/>
+  <g fill="#ffe9a8">
+    <rect x="63" y="7" width="2" height="8"/>
+    <rect x="112" y="64" width="8" height="2"/>
+    <rect x="9" y="64" width="7" height="2"/>
+  </g>
+  <!-- hooded lost soul -->
+  <path d="M64 28 C48 28 39 42 38 58 C37 70 42 82 48 94 L54 110 L74 110 L80 94 C86 82 91 70 90 58 C89 42 80 28 64 28 Z" fill="url(#hood)" stroke="#0a0612" stroke-width="3"/>
+  <!-- horns -->
+  <path d="M45 40 C36 34 32 25 35 18 C40 25 46 28 53 31 Z" fill="#16101f" stroke="#c9b47a" stroke-width="1.4"/>
+  <path d="M83 40 C92 34 96 25 93 18 C88 25 82 28 75 31 Z" fill="#16101f" stroke="#c9b47a" stroke-width="1.4"/>
+  <!-- hollow face -->
+  <path d="M50 54 C54 48 74 48 78 54 C80 63 76 75 64 82 C52 75 48 63 50 54 Z" fill="#08050e"/>
+  <rect x="54" y="59" width="7" height="4" rx="1" fill="#ffd24a"/>
+  <rect x="67" y="59" width="7" height="4" rx="1" fill="#ffd24a"/>
+  <rect x="56" y="60" width="2" height="2" fill="#fff8e7"/>
+  <rect x="69" y="60" width="2" height="2" fill="#fff8e7"/>
+  <path d="M60 70 L64 74 L68 70" fill="none" stroke="#7fd1e8" stroke-width="1.6" opacity="0.8"/>
+  <!-- candle flame in the chest -->
+  <path d="M64 84 C60 89 60 95 64 98 C68 95 68 89 64 84 Z" fill="url(#flame)"/>
+  <rect x="62" y="98" width="4" height="7" fill="#e8d8b0"/>
+  <path d="M56 108 L64 113 L72 108" fill="none" stroke="#b8755a" stroke-width="2" stroke-linecap="round"/>
+  <!-- rune ticks -->
+  <g stroke="#7fd1e8" stroke-width="1.5" opacity="0.65">
+    <path d="M18 78 L22 82 L18 86"/>
+    <path d="M110 78 L106 82 L110 86"/>
+  </g>
+</svg>

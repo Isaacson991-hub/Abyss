@@ -1,0 +1,14 @@
+{
+  "name": "abyss-the-lost-soul-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ABYSS — The Lost Soul: shell Electron para Windows, Linux e macOS (reutiliza www/).",
+  "main": "main.cjs",
+  "scripts": {
+    "prepare:www": "node ../tools/build-www.cjs",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^38.0.0"
+  }
+}
