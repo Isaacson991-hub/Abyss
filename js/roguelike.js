@@ -127,7 +127,7 @@ const RELICS = [
   { id: 69, name: 'Toque do Vazio', desc: 'Dash atravessa inimigos causando dano.', tags: ['dash','dano'], apply: p => { p._relicToqueVazio = 1; } },
   { id: 70, name: 'Coragem', desc: '+20% dano quando sozinho na sala.', tags: ['dano'], apply: p => { p._relicCoragem = 1; } },
   { id: 71, name: 'Eco do Abismo', desc: 'Habilidade ativa duplica o proximo tiro.', tags: ['habilidade'], apply: p => { p._relicEcoAbismo = 1; } },
-  { id: 72, name: 'Pele de Ferro', desc: '-30% dano recebido, -15% velocidade.', tags: ['defesa'], apply: p => { p._relicPeleFerro2 = 1; p.sp *= 0.85; } },
+  { id: 72, name: 'Pele de Obsidiana', desc: '-30% dano recebido, -15% velocidade.', tags: ['defesa'], apply: p => { p._relicPeleFerro2 = 1; p.sp *= 0.85; } },
   { id: 73, name: 'Sombra do Rei', desc: 'Invoca sombra que ataca a cada 5s.', tags: ['invocacao'], apply: p => { p._relicSombraRei = 1; } },
   { id: 74, name: 'Flecha de Luz', desc: 'Tiros perfuram +1 inimigo.', tags: ['projetil'], apply: p => { p.pc += 1; } },
   { id: 75, name: 'Maldicao do Tempo', desc: 'Tempo lento permanente, -50% dano.', tags: ['maldicao','tempo'], apply: p => { p._relicMaldicaoTempo = 1; p.dm *= 0.5; } },
