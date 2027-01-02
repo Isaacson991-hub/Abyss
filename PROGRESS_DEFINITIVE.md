@@ -55,6 +55,14 @@ Branch exclusiva: `freebuff/3d1df49c88d112b71d71286e`. `main` não foi alterada.
 - `npm run build:www` inclui `www/js/definitive_overhaul.js`.
 - APK gerado no GitHub Actions e validado (ver secção de entrega).
 
+## Entrega
+
+- Release: https://github.com/Isaacson991-hub/Abyss/releases/tag/v1.2.0-android (publicado, não draft).
+- Asset: `abyss-the-lost-soul-v1.2.0-android-debug.apk`, 4 325 722 bytes, SHA-256 `20205752cba781f4b4567968d1995f646002d3d2eb1c30730c5bf0c0e7469e4c`.
+- APK validado por androguard: `com.isaacson.abyss`, `versionName 1.2.0`, `versionCode 10200`, minSdk 23, targetSdk 35, assinatura Android Debug (cert sha256 `49f35078…`).
+- `unzip -t` sem erros; `assets/public/` igual a `www/` e contém `js/definitive_overhaul.js`.
+- Commit: `4fb720e`. Workflow run #9 (https://github.com/Isaacson991-hub/Abyss/actions/runs/53224971229) success.
+
 ## Ficheiros
 
 - Novo: `js/definitive_overhaul.js`, `PROGRESS_DEFINITIVE.md`.
