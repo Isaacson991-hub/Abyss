@@ -55,6 +55,7 @@ jobs:
           test "$SIZE" -gt 1000000
           unzip -t "$APK" > /dev/null
           unzip -l "$APK" | grep -q 'assets/public/js/studio_overhaul.js'
+          unzip -l "$APK" | grep -q 'assets/public/js/definitive_overhaul.js'
           unzip -l "$APK" | grep -q 'assets/public/assets/brand/logo-abyss.svg'
           if [ -d www ]; then
             rm -rf /tmp/apk_web && mkdir -p /tmp/apk_web
@@ -74,53 +75,55 @@ jobs:
         run: |
           set -e
           ASSET="abyss-the-lost-soul-${VERSION}-debug.apk"
+          APPVER=$(node -p "require('./package.json').version")
+          APPCODE=$(( $(node -p "const p=require('./package.json').version.split('.').map(Number); p[0]*10000+p[1]*100+p[2]") ))
           cp "$APK" "$ASSET"
           if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             echo "Release $VERSION already exists" >&2
             exit 1
           fi
           cat > release_notes.md <<EOF
-          ## ABYSS: THE LOST SOUL — ${VERSION} (Elite Studio Overhaul)
+          ## ABYSS: THE LOST SOUL — ${VERSION} (Definitive Overhaul)
 
           **Tipo de build:** Debug, instalável e assinado com a chave de debug do Android (v1 + v2).
           Não existe configuração de assinatura Release no repositório, por isso não foi gerado APK Release. Nenhuma credencial foi inventada.
 
           - Pacote: \`com.isaacson.abyss\`
-          - Versão: \`versionName 1.0\` / \`versionCode 1\` (valor do \`package.json\` do projeto)
+          - Versão: \`versionName ${APPVER}\` / \`versionCode ${APPCODE}\` (sincronizada com \`package.json\` por \`tools/patch-android.cjs\`)
           - minSdk 23 / targetSdk 35
           - Origem: workflow Android APK na branch \`${GITHUB_REF_NAME}\`, commit \`${GITHUB_SHA}\`
 
-          ### Melhorias na identidade visual
-          - Nova marca ABYSS em SVG (\`assets/brand/logo-abyss.svg\` e \`assets/brand/logo-mark.svg\`).
-          - Logo aplicado no ecrã de título; o \`h1\` original fica oculto mas acessível.
-          - Temas e cores do jogo mantidos; nenhuma lógica de combate alterada.
+          ### Geração procedural e ambientes
+          - 5 novos layouts de sala: \`catacomb\`, \`zigzag\`, \`islands\`, \`moat\` e \`sanctum\`, com abismos, ursos e pilares.
+          - Validação de conectividade BFS mantida: todas as portas e centros continuam alcançáveis (48 gerações testadas, 875 salas).
 
-          ### Nova logo e tela de carregamento
-          - Ecrã de arranque \`#abyss-splash\` com a nova marca e animação CSS leve.
-          - Splash e logos incluídos no cache offline do service worker (\`abyss-lost-soul-v3\`).
+          ### Relatório da Descida e progressão
+          - Novo \`RunReport\`: mede dano causado/recebido, abates, elites, chefes, salas limpas/visitadas, combinações e segredos.
+          - Ecrã final (vitória e derrota) mostra relatório com nota (S/A/B/C/D) e pontuação; histórico guarda a nota e o dano.
+          - Novo \`Archive\`: barra de conclusão (0–100%) com 9 categorias na página de Estatísticas.
 
-          ### Auditoria de assets
-          - Novo módulo \`js/studio_overhaul.js\` com \`StudioAudit\`: valida catálogo e visuais em tempo real.
-          - Resultado real: 36 itens, 80 relíquias, 13 almas, 60 inimigos, 24 chefes, 24 regiões, 116 visuais, 30 motivos e 13 frames de alma; 0 erros e 0 avisos.
-          - Cartão de auditoria nas Configurações, sem alterar os controlos existentes.
+          ### Itens, sinergias e validação
+          - Novo \`SynergyValidator\`: valida 20 sinergias de par, 8 transformações secretas, 8 sinergias de itens e 13 afinidades alma–item contra o catálogo visual.
+          - Resultado integrado em \`StudioAudit\`; qualquer parte inválida é reportada como erro.
 
-          ### Monitor de desempenho
-          - \`PerfMon\` mede FPS, média e p95 com buffer circular limitado a 120 amostras.
-          - Botão para ligar/desligar o monitor nas Configurações.
+          ### Narrativa e mundo
+          - Novo \`WorldLore\`: 24 biografias de chefes (visíveis na Coleção → Chefes após a vitória) e 24 capítulos de região (visíveis no Mapa da Pausa).
 
-          ### Correções realizadas
-          - Relíquia 72 renomeada de "Pele de Ferro" para "Pele de Obsidiana" (nome duplicado); id e efeito iguais.
+          ### Áudio
+          - 24 faixas de região únicas (8 padrões base transpostos por grupo).
+          - Novas faixas \`sanctum\` (loja/descanso/evento/secreta) e \`final\` (chefe do Andar 24), ligadas por \`roomMoodFor\`.
 
-          ### Melhorias técnicas
-          - Shell Electron separado em \`pc/\` (não executado nem incluído neste APK).
-          - \`tools/build-www.cjs\` passa a copiar \`assets/\` para \`www/\`.
-          - Documentação: \`ELITE_STUDIO_AUDIT.md\` e \`PROGRESS_ELITE_STUDIO.md\`.
-          - Testes: 53 PASS, 0 FAIL, ERRORS(0) na suite Node/jsdom.
-          - Workflow Android com GitHub Actions atualizadas para Node.js 24.
+          ### Identidade visual e base anterior (mantida)
+          - Marca ABYSS em SVG, ecrã de arranque \`#abyss-splash\`, auditoria de 116 visuais e monitor de FPS.
+          - Relíquia 72 "Pele de Obsidiana" (nome duplicado corrigido).
+          - Cache offline do service worker atualizada para \`abyss-lost-soul-v4\` com o novo módulo.
+
+          ### Testes
+          - Suite Node/jsdom: 54 PASS, 0 FAIL, ERRORS(0) (grupo novo cobre layout, validação, relatório, lore, arquivo e áudio).
+          - Bundle \`www/\` reconstruído por \`npm run build:www\` e comparado com o APK.
 
           ### Limitações ainda não verificadas
-          - Revisão visual e táctil em dispositivo real (logo, splash, monitor) não foi feita.
-          - Shell PC/Electron não foi executado.
+          - Revisão visual e táctil em dispositivo real não foi feita.
           - APK instalado e executado num Android real ou emulador: não verificado nesta entrega.
           - Sem assinatura Release legítima; o APK é Debug.
 
@@ -133,5 +136,5 @@ jobs:
           gh release create "$VERSION" "$ASSET#ABYSS ${VERSION} (Debug APK)" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "ABYSS — The Lost Soul ${VERSION} — Elite Studio Overhaul" \
+            --title "ABYSS — The Lost Soul ${VERSION} — Definitive Overhaul" \
             --notes-file release_notes.md

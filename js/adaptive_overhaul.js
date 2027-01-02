@@ -713,7 +713,7 @@ const ArtifactLimits = (() => {
         pz = 0;
         if (typeof UI !== 'undefined' && UI.close) UI.close();
         if (typeof Input !== 'undefined' && Input.refreshTouchVisibility) Input.refreshTouchVisibility();
-        if (typeof AudioEngine !== 'undefined' && AudioEngine.setMood) AudioEngine.setMood(R && R.t === 'b' && !R.cl ? 'boss' : R && !R.cl && E.length ? 'combat' : 'explore');
+        if (typeof AudioEngine !== 'undefined' && AudioEngine.setMood) AudioEngine.setMood(typeof roomMoodFor === 'function' ? roomMoodFor(R, E.length) : 'explore');
       }
     } catch (_) {}
   }

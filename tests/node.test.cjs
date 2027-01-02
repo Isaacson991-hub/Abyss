@@ -1748,7 +1748,7 @@ const log = (name, ok, extra = '') => console.log((ok ? 'PASS ' : 'FAIL ') + nam
     const idx = fsz.readFileSync(path.join(wroot, 'index.html'), 'utf8');
     if (!idx.includes('js/studio_overhaul.js') || !idx.includes('assets/brand/logo-mark.svg') || !idx.includes('id="abyss-splash"')) f28.errs.push('index studio integration missing');
     const sw = fsz.readFileSync(path.join(wroot, 'sw.js'), 'utf8');
-    if (!sw.includes('abyss-lost-soul-v3') || !sw.includes('./js/studio_overhaul.js') || !sw.includes('./assets/brand/logo-abyss.svg') || !sw.includes('./assets/brand/logo-mark.svg')) f28.errs.push('sw precache missing studio assets');
+    if (!sw.includes('abyss-lost-soul-v4') || !sw.includes('./js/studio_overhaul.js') || !sw.includes('./js/definitive_overhaul.js') || !sw.includes('./assets/brand/logo-abyss.svg') || !sw.includes('./assets/brand/logo-mark.svg')) f28.errs.push('sw precache missing studio assets');
     const cpz = require('child_process');
     cpz.execFileSync(process.execPath, [path.join(wroot, 'tools/build-www.cjs')], { cwd: wroot, stdio: 'ignore' });
     for (const f of ['www/js/studio_overhaul.js', 'www/assets/brand/logo-abyss.svg', 'www/assets/brand/logo-mark.svg']) {
@@ -1770,6 +1770,106 @@ const log = (name, ok, extra = '') => console.log((ok ? 'PASS ' : 'FAIL ') + nam
   } catch (e) { f28.errs.push('FS: ' + e.message); }
   if (r.errs.length === 0 && f28.errs.length > 0) r.errs = f28.errs;
   log('elite studio: branding + splash, asset audit (36/80/13/60/24/24, 116 visuals), perf monitor bounded, PC shell + bundle', r.errs.length === 0 && r.audit && r.audit.ok && r.settings && r.toggle && r.logo && r.splash && r.perf && r.perf.samples === 120 && r.perf.fps > 55 && r.perf.fps < 65, JSON.stringify({ ui: r, files: f28 }));
+
+  // Group 29: definitive overhaul — room layouts, run report, synergy validation, world lore, archive, music
+  const f29 = { errs: [] };
+  try {
+    r = ev(`(function(){
+      const out = { errs: [] };
+      const seen = {};
+      for (let f = 1; f <= 24; f++) { for (let k = 0; k < 2; k++) { Dungeon.genFloor(f); (Dungeon.lastTemplates || []).forEach(t => seen[t] = 1); } }
+      out.tpls = Object.keys(seen);
+      ['catacomb','zigzag','islands','moat','sanctum'].forEach(t => { if (!seen[t]) out.errs.push('template missing ' + t); });
+
+      const sv0 = SynergyValidator.validate();
+      out.syn = sv0;
+      if (!sv0.ok) out.errs.push('validator not ok: ' + sv0.errors.join('|'));
+      if (sv0.stats.pairs !== 20 || sv0.stats.secrets !== 8 || sv0.stats.itemSynergies !== 8 || sv0.stats.soulAffinities !== 13) out.errs.push('validator counts');
+      ARTIFACT_PAIR_SYNERGIES.push({ id: 'bad_test', name: 'x', parts: [['relic', 999]], desc: '', apply: null });
+      const svBad = SynergyValidator.validate();
+      ARTIFACT_PAIR_SYNERGIES.pop();
+      const svAfter = SynergyValidator.validate();
+      out.svBadOk = svBad.ok; out.svAfterOk = svAfter.ok; out.svBadErrors = svBad.errors.length;
+      if (svBad.ok || !svAfter.ok) out.errs.push('validator did not detect bad pair');
+      const audit = StudioOverhaul.audit();
+      out.auditOk = audit.ok; out.auditSyn = audit.synergies && audit.synergies.stats;
+      if (!audit.ok || !audit.synergies || !audit.synergies.ok) out.errs.push('audit synergy missing');
+
+      out.lore = WorldLore.validate();
+      out.loreCounts = [WorldLore.bosses.length, WorldLore.regions.length];
+      if (!out.lore.ok || out.loreCounts[0] !== 24 || out.loreCounts[1] !== 24) out.errs.push('world lore invalid');
+
+      out.tracks = {
+        final: !!AudioEngine.trackFor('final'), sanctum: !!AudioEngine.trackFor('sanctum'),
+        finalDiff: AudioEngine.trackFor('final') !== AudioEngine.trackFor('boss'),
+        sanctumDiff: AudioEngine.trackFor('sanctum') !== AudioEngine.trackFor('explore')
+      };
+      const sig = new Set();
+      for (let f = 1; f <= 24; f++) { const t = REGION_TRACK(f); sig.add(t.bass.join(',') + '|' + t.lead.join(',') + '|' + t.tempo); }
+      out.regionTracks = sig.size;
+      if (out.regionTracks < 24) out.errs.push('region tracks not unique: ' + out.regionTracks);
+      if (!out.tracks.final || !out.tracks.sanctum || !out.tracks.finalDiff || !out.tracks.sanctumDiff) out.errs.push('tracks missing');
+      const oldF = F, oldEndless = endlessMode;
+      F = 24; endlessMode = 0; out.moodFinal = roomMoodFor({ t: 'b', cl: 0 }, 0);
+      F = 5; out.moodBoss = roomMoodFor({ t: 'b', cl: 0 }, 0);
+      out.moodSanctum = roomMoodFor({ t: 'h', cl: 1 }, 0);
+      out.moodCombat = roomMoodFor({ t: 'c', cl: 0 }, 2);
+      out.moodExplore = roomMoodFor({ t: 'c', cl: 1 }, 0);
+      F = oldF; endlessMode = oldEndless;
+      if (out.moodFinal !== 'final' || out.moodBoss !== 'boss' || out.moodSanctum !== 'sanctum' || out.moodCombat !== 'combat' || out.moodExplore !== 'explore') out.errs.push('room mood wrong');
+
+      localStorage.clear(); S = defaultSave(); saveState();
+      startNewRun(0, false, 'normal');
+      const e = mkEnemy(0, 200, 200); e.z = 0; e.hp = 10; e.mh = 10; E.push(e);
+      damageEnemy(e, 4);
+      P.iv = 0; P.ar = 0; P.hp = 5; hurtPlayer(1);
+      killEnemy(e);
+      R.cl = 0; clearRoom();
+      S.bossKills[0] = 1;
+      UI.collections('bosses');
+      out.bossLore = document.getElementById('m').innerHTML.indexOf(WorldLore.bosses[0].slice(0, 25)) >= 0;
+      UI.close(); pz = 0;
+      UI.pauseDetails('map');
+      out.mapLore = document.getElementById('m').innerHTML.indexOf('Capítulo') >= 0;
+      UI.close(); pz = 0;
+      const ap = Archive.progress();
+      out.archive = { overall: ap.overall, cats: ap.cats.length };
+      UI.stats();
+      out.archiveUi = document.getElementById('m').innerHTML.indexOf('Arquivo do Abismo') >= 0;
+      UI.close(); pz = 0;
+      triggerDeath('teste');
+      const rep = RunReport.last();
+      const html = document.getElementById('m').innerHTML;
+      out.report = { dealt: rep.dealt, taken: rep.taken, kills: rep.kills, rooms: rep.roomsCleared, grade: rep.grade, score: rep.score };
+      out.hist = S.history[0] && { grade: S.history[0].grade, dealt: S.history[0].dealt };
+      out.endReport = html.indexOf('Relat') >= 0 && html.indexOf('Nota ') >= 0;
+      if (!(rep.dealt >= 4)) out.errs.push('dealt not tracked: ' + rep.dealt);
+      if (!(rep.taken >= 1)) out.errs.push('taken not tracked: ' + rep.taken);
+      if (!(rep.kills >= 1)) out.errs.push('kills not tracked: ' + rep.kills);
+      if (!(rep.roomsCleared >= 1)) out.errs.push('rooms not tracked: ' + rep.roomsCleared);
+      if (!rep.grade || !(rep.score > 0)) out.errs.push('grade/score missing');
+      if (!out.hist || out.hist.grade !== rep.grade) out.errs.push('history report missing');
+      if (!out.endReport) out.errs.push('end screen report missing');
+      if (out.archive.cats !== 9 || out.archive.overall < 0 || out.archive.overall > 100) out.errs.push('archive invalid');
+      if (!out.archiveUi) out.errs.push('archive UI missing');
+      if (!out.bossLore) out.errs.push('boss lore missing in collection');
+      if (!out.mapLore) out.errs.push('region chapter missing in map tab');
+      return out;
+    })()`);
+    const wroot = path.join(root);
+    const pkg = JSON.parse(fsz.readFileSync(path.join(wroot, 'package.json'), 'utf8'));
+    const idx = fsz.readFileSync(path.join(wroot, 'index.html'), 'utf8');
+    const sw = fsz.readFileSync(path.join(wroot, 'sw.js'), 'utf8');
+    const pat = fsz.readFileSync(path.join(wroot, 'tools/patch-android.cjs'), 'utf8');
+    if (pkg.version !== '1.2.0') f29.errs.push('package version ' + pkg.version);
+    if (!idx.includes('js/definitive_overhaul.js') || !idx.includes('roomMoodFor')) f29.errs.push('index integration missing');
+    if (!sw.includes('abyss-lost-soul-v4') || !sw.includes('./js/definitive_overhaul.js')) f29.errs.push('sw missing definitive module');
+    if (!pat.includes('versionName') || !pat.includes('versionCode')) f29.errs.push('android version patch missing');
+    if (!fsz.existsSync(path.join(wroot, 'www/js/definitive_overhaul.js'))) f29.errs.push('www missing definitive module');
+    if (!fsz.existsSync(path.join(wroot, 'js/definitive_overhaul.js'))) f29.errs.push('module missing');
+  } catch (e) { f29.errs.push('FS: ' + e.message); }
+  if (r && r.errs && r.errs.length === 0 && f29.errs.length > 0) r.errs = f29.errs;
+  log('definitive overhaul: 5 new room layouts, synergy validator, run report, world lore, archive, 24 region tracks', r && r.errs && r.errs.length === 0 && r.syn && r.syn.ok && r.svBadOk === false && r.svAfterOk === true && r.auditOk === true && r.lore && r.lore.ok && r.regionTracks === 24 && r.moodFinal === 'final' && r.report && r.report.dealt >= 4 && r.report.taken >= 1 && r.report.grade && r.hist && r.hist.grade === r.report.grade && r.endReport === true && r.bossLore === true && r.mapLore === true && r.archiveUi === true && r.tracks.final && r.tracks.sanctum && f29.errs.length === 0, JSON.stringify({ ui: r, files: f29 }));
 
   const finalErrors = extraErr();
   const filtered = finalErrors.filter(e => !e.includes('Not implemented: window.scrollTo'));

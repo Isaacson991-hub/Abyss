@@ -32,3 +32,15 @@ for (const [d, size] of Object.entries(dens)) {
   }
 }
 console.log('Ícones Android aplicados.');
+/* Keep the APK version in sync with package.json (versionName + integer versionCode). */
+const gradle = path.join(android, 'app/build.gradle');
+if (fs.existsSync(gradle)) {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const parts = String(pkg.version || '0.0.0').split('.').map(n => parseInt(n, 10) || 0);
+  const code = parts[0] * 10000 + parts[1] * 100 + parts[2];
+  let gr = fs.readFileSync(gradle, 'utf8');
+  gr = gr.replace(/versionCode\s+\d+/, 'versionCode ' + code);
+  gr = gr.replace(/versionName\s+"[^"]*"/, 'versionName "' + pkg.version + '"');
+  fs.writeFileSync(gradle, gr);
+  console.log('Versão Android: versionName ' + pkg.version + ' / versionCode ' + code);
+}
